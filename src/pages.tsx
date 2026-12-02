@@ -165,7 +165,7 @@ function Projects() {
             </Row>
           ))}
         </Rows>
-        <p className="mt-5 text-dim">Les dépôts Epitech et mes projets privés ne sont pas publics&nbsp;: détails en entretien.</p>
+        <p className="mt-5 text-dim">Les dépôts Epitech et mes projets privés ne sont pas publics.</p>
       </Section>
     </>
   );

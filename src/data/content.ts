@@ -51,7 +51,7 @@ export interface Domain {
 
 const repo = (name: string): RepoLink => ({ label: `Rayane2L/${name}`, href: `https://github.com/Rayane2L/${name}` });
 
-const PRIVE = 'privé, détails en entretien';
+const PRIVE = 'privé';
 
 export const DOMAINS: Domain[] = [
   {
