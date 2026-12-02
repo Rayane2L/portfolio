@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { BIO, CYBER, EPITECH, EXPERIENCES, FOCUS, FORMATION, LANGUAGES, LINKS, PERSO, SEARCH, SEARCH_CMD, SKILLS, type PageId } from './data/content';
+import { BIO, DOMAINS, EXPERIENCES, FOCUS, FORMATION, LANGUAGES, LINKS, MODULES, SEARCH, SEARCH_CMD, SKILLS, type PageId } from './data/content';
 import { Facts, PageTitle, Row, Rows, SearchLine, Section, Side, Stack } from './components/blocks';
 import { Layout } from './components/Layout';
 
@@ -58,14 +58,13 @@ function Home() {
             </a>
             <ul>
               {[
-                ['cyber/', CYBER.map((p) => p.name)],
-                ['epitech/', EPITECH.map((p) => p.name)],
-                ['perso/', PERSO.map((p) => p.name)],
+                ...DOMAINS.map((d) => [`${d.dir}/`, d.projects.map((p) => p.name)] as const),
+                ['modules/', MODULES.map((m) => m.name)] as const,
               ].map(([dir, items]) => (
-                <li key={dir as string}>
+                <li key={dir}>
                   <span className="font-bold text-accent">{dir}</span>
                   <ul>
-                    {(items as string[]).map((n) => (
+                    {items.map((n) => (
                       <li key={n}>{n}</li>
                     ))}
                   </ul>
@@ -131,51 +130,42 @@ function Projects() {
     <>
       <PageTitle command="ls ./" label="projets" />
 
-      <Section command="ls ./cyber" label="Cybersécurité">
-        <Rows headers={['projet', 'ce qui a été fait', 'code']}>
-          {CYBER.map((p) => (
-            <Row key={p.name}>
-              <div>
-                <h3 translate="no" className="text-[1.0625rem]">
-                  {p.name}
-                </h3>
-                {p.context && <p className="mt-0.5 text-sm text-dim">{p.context}</p>}
-              </div>
-              <div>
-                <p className="max-w-[72ch] text-pretty">{p.description}</p>
-                {p.stack && <Stack>{p.stack}</Stack>}
-              </div>
-              <Side value={p.repo ?? p.note ?? ''} />
-            </Row>
-          ))}
-        </Rows>
-      </Section>
+      {DOMAINS.map((d) => (
+        <Section key={d.dir} command={`ls ./${d.dir}`} label={d.label}>
+          <Rows headers={['projet', 'ce qui a été fait', 'code']}>
+            {d.projects.map((p) => (
+              <Row key={p.name}>
+                <div>
+                  <h3 translate="no" className="text-[1.0625rem]">
+                    {p.name}
+                  </h3>
+                  {p.context && <p className="mt-0.5 text-sm text-dim">{p.context}</p>}
+                </div>
+                <div>
+                  <p className="max-w-[72ch] text-pretty">{p.description}</p>
+                  {p.stack && <Stack>{p.stack}</Stack>}
+                </div>
+                <Side value={p.side} />
+              </Row>
+            ))}
+          </Rows>
+        </Section>
+      ))}
 
-      <Section command="ls ./epitech" label="Dev (Epitech)">
-        <Rows headers={['projet', 'description', 'stack']}>
-          {EPITECH.map((p) => (
-            <Row key={p.name}>
-              <h3 translate="no" className="text-[1.0625rem]">
-                {p.name}
-              </h3>
-              <p className="max-w-[72ch] text-pretty">{p.description}</p>
-              <Stack>{p.side as string}</Stack>
+      <Section command="ls ./modules" label="Modules d’apprentissage (Epitech)">
+        <Rows headers={['module', 'contenu', 'stack']}>
+          {MODULES.map((m) => (
+            <Row key={m.name}>
+              <div>
+                <h3 className="text-[1.0625rem]">{m.name}</h3>
+                <p className="mt-0.5 text-sm text-dim">{m.length}</p>
+              </div>
+              <p className="max-w-[72ch] text-pretty">{m.description}</p>
+              <Stack>{m.stack}</Stack>
             </Row>
           ))}
         </Rows>
-        <p className="mt-5 text-dim">Les repos Epitech sont privés&nbsp;: détails en entretien.</p>
-      </Section>
-
-      <Section command="ls ./perso" label="Perso et stages">
-        <Rows headers={['projet', 'description', 'code']}>
-          {PERSO.map((p) => (
-            <Row key={p.name}>
-              <h3 className="text-[1.0625rem]">{p.name}</h3>
-              <p className="max-w-[72ch] text-pretty">{p.description}</p>
-              <Side value={p.side} />
-            </Row>
-          ))}
-        </Rows>
+        <p className="mt-5 text-dim">Les dépôts Epitech et mes projets privés ne sont pas publics&nbsp;: détails en entretien.</p>
       </Section>
     </>
   );
@@ -208,11 +198,20 @@ function Background() {
       </Section>
 
       <Section command="ls ./competences" label="Compétences">
-        <ul className="grid grid-cols-2 gap-x-8 gap-y-2.5 font-mono text-sm sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:text-[0.9375rem]">
-          {SKILLS.map((s) => (
-            <li key={s}>{s}</li>
+        <dl className="grid gap-y-6">
+          {SKILLS.map((g) => (
+            <div key={g.label} className="grid gap-y-2 md:grid-cols-[11rem_minmax(0,1fr)] md:gap-x-8">
+              <dt className="font-mono text-[0.8125rem] text-accent">{g.label}</dt>
+              <dd>
+                <ul className="flex flex-wrap gap-x-6 gap-y-2 font-mono text-sm sm:text-[0.9375rem]">
+                  {g.items.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </Section>
 
       <Section command="cat langues" label="Langues">

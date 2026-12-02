@@ -16,7 +16,7 @@ Esthétique terminal en bleu, mise en page pleine largeur. Un serpent 3D inspir�
 | Fichier | Contenu |
 |---|---|
 | `index.html` | Accueil : fenêtre de terminal, présentation, arborescence du site |
-| `projets.html` | Projets : cybersécurité d'abord, puis dev (Epitech), perso et stages |
+| `projets.html` | Projets par domaine (cybersécurité, IA et data, développement, électronique et produit), puis modules d'apprentissage |
 | `parcours.html` | Formation, expériences, compétences, langues |
 | `contact.html` | GitHub, LinkedIn, e-mail |
 
