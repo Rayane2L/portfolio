@@ -49,7 +49,7 @@ export interface Domain {
   projects: Project[];
 }
 
-const repo = (name: string, owner = 'Rayane2L'): RepoLink => ({ label: `${owner}/${name}`, href: `https://github.com/${owner}/${name}` });
+const repo = (name: string): RepoLink => ({ label: `Rayane2L/${name}`, href: `https://github.com/Rayane2L/${name}` });
 
 const PRIVE = 'privé, détails en entretien';
 
@@ -261,8 +261,8 @@ export const DOMAINS: Domain[] = [
         name: 'Voiture Arduino',
         context: 'PEIP2, binôme',
         description: 'Voiture pilotée à distance : quatre roues motorisées, trappes motorisées, démos de conduite et de livraison.',
-        stack: 'Arduino, électronique',
-        side: repo('Lali-Pochy-Projet-Arduino-PEIP2', 'MiiiZar'),
+        stack: 'Arduino, C++, électronique',
+        side: '',
       },
       {
         name: 'Yowl',
@@ -371,7 +371,7 @@ export const SKILLS: SkillGroup[] = [
     label: 'cybersécurité',
     items: ['Tests d’intrusion', 'CTF', 'Sécurité réseau', 'Active Directory', 'Détection (Wazuh)', 'OSINT', 'Sécurité des LLM', 'Burp Suite', 'Nmap', 'Wireshark', 'Exegol'],
   },
-  { label: 'langages', items: ['Python', 'JavaScript', 'TypeScript', 'Java', 'Bash', 'SQL', 'PHP', 'HTML / CSS'] },
+  { label: 'langages', items: ['Python', 'JavaScript', 'TypeScript', 'Java', 'C++', 'Bash', 'SQL', 'PHP', 'HTML / CSS'] },
   { label: 'web et back-end', items: ['React', 'Next.js', 'Node.js', 'Express', 'FastAPI', 'Flask', 'Prisma', 'PostgreSQL', 'MySQL', 'Tailwind CSS'] },
   { label: 'IA et data', items: ['IA', 'Ollama', 'n8n', 'API OpenAI', 'NLP', 'pandas', 'scikit-learn', 'Streamlit', 'Jupyter'] },
   { label: 'infra et outils', items: ['Linux', 'Docker', 'Git', 'Prometheus', 'Grafana', 'Caddy', 'Electron', 'LibGDX', 'three.js', 'Blender'] },
