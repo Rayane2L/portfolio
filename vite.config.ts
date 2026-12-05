@@ -8,11 +8,11 @@ const pages = ['index', 'projets', 'parcours', 'contact'];
 // CSP stricte en production uniquement : le serveur de dev de Vite injecte des scripts en ligne.
 const CSP = [
   "default-src 'none'",
-  "script-src 'self' 'wasm-unsafe-eval'", // décodeur meshopt du modèle 3D (WebAssembly)
+  "script-src 'self'",
   "style-src 'self'",
   "img-src 'self'",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ');
@@ -33,8 +33,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), cspInProduction()],
   build: {
     assetsDir: 'bundle',
-    // three.js (chargé à la demande, seulement sur grand écran) dépasse le seuil par défaut
-    chunkSizeWarningLimit: 700,
     rollupOptions: {
       input: Object.fromEntries(pages.map((p) => [p, resolve(import.meta.dirname, `${p}.html`)])),
     },

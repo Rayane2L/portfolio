@@ -9,10 +9,10 @@ export interface NavItem {
 }
 
 export const NAV: NavItem[] = [
-  { id: 'index', label: 'accueil', href: './index.html' },
-  { id: 'projets', label: 'projets', href: './projets.html' },
-  { id: 'parcours', label: 'parcours', href: './parcours.html' },
-  { id: 'contact', label: 'contact', href: './contact.html' },
+  { id: 'index', label: 'Accueil', href: './index.html' },
+  { id: 'projets', label: 'Projets', href: './projets.html' },
+  { id: 'parcours', label: 'Parcours', href: './parcours.html' },
+  { id: 'contact', label: 'Contact', href: './contact.html' },
 ];
 
 export const LINKS = {
@@ -22,7 +22,6 @@ export const LINKS = {
 } as const;
 
 export const FOCUS = 'pentest · CTF · détection & réponse · sécurité réseau';
-export const SEARCH_CMD = './recherche --stage --alternance --zone="autour de Nice"';
 export const SEARCH = 'Stage et alternance en cybersécurité, autour de Nice (ou remote)';
 
 export const BIO =
@@ -206,8 +205,8 @@ export const DOMAINS: Domain[] = [
       {
         name: 'Portfolio',
         context: 'perso',
-        description: 'Ce site : pages pré-rendues, serpent 3D modélisé dans Blender et animé par un shader, CSP stricte.',
-        stack: 'React, TypeScript, Tailwind, three.js, Blender',
+        description: 'Ce site : pages pré-rendues lisibles sans JavaScript, Content-Security-Policy stricte, aucune requête tierce.',
+        stack: 'React, TypeScript, Tailwind, Vite',
         side: repo('portfolio'),
       },
       {
