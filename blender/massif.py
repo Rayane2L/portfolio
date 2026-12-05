@@ -262,12 +262,12 @@ sep_p = nt.nodes.new("ShaderNodeSeparateXYZ")
 nt.links.new(geo.outputs["True Normal"], sep_n.inputs[0])
 nt.links.new(geo.outputs["Position"], sep_p.inputs[0])
 slope = nt.nodes.new("ShaderNodeMapRange")
-slope.inputs["From Min"].default_value = 0.55
-slope.inputs["From Max"].default_value = 0.72
+slope.inputs["From Min"].default_value = 0.45
+slope.inputs["From Max"].default_value = 0.62
 nt.links.new(sep_n.outputs["Z"], slope.inputs["Value"])
 alt = nt.nodes.new("ShaderNodeMapRange")
-alt.inputs["From Min"].default_value = 1.6
-alt.inputs["From Max"].default_value = 2.6
+alt.inputs["From Min"].default_value = 0.6
+alt.inputs["From Max"].default_value = 1.3
 nt.links.new(sep_p.outputs["Z"], alt.inputs["Value"])
 both = nt.nodes.new("ShaderNodeMath")
 both.operation = "MULTIPLY"

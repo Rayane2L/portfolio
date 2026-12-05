@@ -90,8 +90,8 @@ const terrainMaterial = () =>
         vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
         if (n.y < 0.0) n = -n;
 
-        float line = 2.0 + 0.5 * (vnoise(vWorld.xz * 0.35) - 0.5);
-        float snow = smoothstep(0.5, 0.7, n.y) * smoothstep(line - 0.35, line + 0.35, vWorld.y);
+        float line = 0.95 + 0.8 * (vnoise(vWorld.xz * 0.35) - 0.5);
+        float snow = smoothstep(0.42, 0.62, n.y) * smoothstep(line - 0.35, line + 0.35, vWorld.y);
         snow = max(snow, smoothstep(5.2, 6.0, vWorld.y) * smoothstep(0.25, 0.45, n.y));
 
         vec3 rock = vec3(0.07, 0.085, 0.12);
@@ -104,7 +104,7 @@ const terrainMaterial = () =>
 
         // brume de vallée : plus dense en bas et au loin
         float fog = 1.0 - exp(-vDepth * 0.022);
-        fog = max(fog, (1.0 - smoothstep(0.2, 2.2, vWorld.y)) * 0.75);
+        fog = max(fog, (1.0 - smoothstep(0.0, 1.4, vWorld.y)) * 0.5);
         color = mix(color, uFog, clamp(fog, 0.0, 0.85));
         gl_FragColor = vec4(color, 1.0);
       }
@@ -234,31 +234,52 @@ function cloudTexture(seed: number): CanvasTexture {
 
 interface Cloud {
   sprite: Sprite;
+  /** Dérive horizontale (unités/s) ; les nuages qui sortent du massif reviennent de l'autre côté. */
   speed: number;
+  /** Nuages autour de l'alpiniste : ils vont et viennent autour de lui au lieu de dériver. */
+  orbit?: { cx: number; amp: number; rate: number };
+  y0: number;
+  phase: number;
 }
 
-/** Nuages discrets accrochés aux flancs : ils dérivent lentement et passent derrière les sommets. */
+// position de l'alpiniste (repère three, voir blender/massif.py : OUTCROP)
+const CLIMBER_AT = new Vector3(3.5, 2.8, 5.0);
+
+/** Brume en mouvement : bancs hauts accrochés aux flancs, nappes basses, voiles autour de l'alpiniste. */
 function clouds(): { group: Group; clouds: Cloud[] } {
   const group = new Group();
-  const textures = [cloudTexture(11), cloudTexture(23), cloudTexture(37)];
+  const textures = [cloudTexture(11), cloudTexture(23), cloudTexture(37), cloudTexture(53)];
   const list: Cloud[] = [];
   let x = 5;
   const rnd = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 14; i++) {
-    const mat = new SpriteMaterial({
-      map: textures[i % 3],
-      color: new Color('#a9b9d6'),
-      opacity: 0.16 + rnd() * 0.14,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-    });
-    const sprite = new Sprite(mat);
-    const w = 7 + rnd() * 7;
-    sprite.scale.set(w, w * 0.42, 1);
-    sprite.position.set(-16 + rnd() * 32, 2.2 + rnd() * 2.6, -9 + rnd() * 11);
+
+  function add(w: number, h: number, pos: Vector3, opacity: number, speed: number, orbit?: Cloud['orbit']) {
+    const sprite = new Sprite(
+      new SpriteMaterial({ map: textures[list.length % 4], color: new Color('#a9b9d6'), opacity, transparent: true, depthWrite: false, fog: false }),
+    );
+    sprite.scale.set(w, h, 1);
+    sprite.position.copy(pos);
     group.add(sprite);
-    list.push({ sprite, speed: (0.08 + rnd() * 0.12) * (rnd() < 0.5 ? -1 : 1) });
+    list.push({ sprite, speed, orbit, y0: pos.y, phase: rnd() * Math.PI * 2 });
+  }
+  const dir = () => (rnd() < 0.5 ? -1 : 1);
+
+  // bancs à mi-hauteur, entre les sommets
+  for (let i = 0; i < 18; i++) {
+    const w = 7 + rnd() * 7;
+    add(w, w * 0.42, new Vector3(-16 + rnd() * 32, 2.2 + rnd() * 2.8, -9 + rnd() * 11), 0.16 + rnd() * 0.14, (0.1 + rnd() * 0.16) * dir());
+  }
+  // nappes basses au pied des montagnes et au premier plan
+  for (let i = 0; i < 14; i++) {
+    const w = 6 + rnd() * 6;
+    add(w, w * 0.32, new Vector3(-16 + rnd() * 32, 0.9 + rnd() * 1.6, 0 + rnd() * 7), 0.14 + rnd() * 0.12, (0.14 + rnd() * 0.18) * dir());
+  }
+  // voiles qui passent autour de l'alpiniste
+  for (let i = 0; i < 7; i++) {
+    const w = 2.6 + rnd() * 2.4;
+    // une partie passe devant lui, une partie derrière
+    const pos = new Vector3(CLIMBER_AT.x - 1.5 + rnd() * 3, CLIMBER_AT.y - 1.0 + rnd() * 1.8, CLIMBER_AT.z - 0.8 + rnd() * 2.4);
+    add(w, w * 0.36, pos, 0.24 + rnd() * 0.12, 0, { cx: pos.x, amp: 1.4 + rnd() * 1.4, rate: (0.14 + rnd() * 0.12) * dir() });
   }
   return { group, clouds: list };
 }
@@ -377,9 +398,14 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
     // très léger balancement, comme une respiration de la caméra
     if (!reduceMotion) {
       for (const c of sea.clouds) {
-        c.sprite.position.x += c.speed * dt;
-        if (c.sprite.position.x > 18) c.sprite.position.x = -18;
-        if (c.sprite.position.x < -18) c.sprite.position.x = 18;
+        const p = c.sprite.position;
+        if (c.orbit) p.x = c.orbit.cx + Math.sin((now / 1000) * c.orbit.rate + c.phase) * c.orbit.amp;
+        else {
+          p.x += c.speed * dt;
+          if (p.x > 18) p.x = -18;
+          if (p.x < -18) p.x = 18;
+        }
+        p.y = c.y0 + Math.sin(now / 5200 + c.phase) * 0.12; // léger flottement
       }
     }
     const sway = reduceMotion ? 0 : Math.sin(now / 4200) * 0.18;
