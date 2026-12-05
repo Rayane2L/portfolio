@@ -213,6 +213,56 @@ function moon(): Group {
   return g;
 }
 
+/** Texture de nuage : amas de taches floues dessinées dans un canvas (pas d'image externe). */
+function cloudTexture(seed: number): CanvasTexture {
+  let x = seed;
+  const rnd = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  for (let i = 0; i < 22; i++) {
+    const cx = 40 + rnd() * 176, cy = 50 + rnd() * 40, r = 18 + rnd() * 34;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, 'rgba(255,255,255,0.32)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  return new CanvasTexture(c);
+}
+
+interface Cloud {
+  sprite: Sprite;
+  speed: number;
+}
+
+/** Nuages discrets accrochés aux flancs : ils dérivent lentement et passent derrière les sommets. */
+function clouds(): { group: Group; clouds: Cloud[] } {
+  const group = new Group();
+  const textures = [cloudTexture(11), cloudTexture(23), cloudTexture(37)];
+  const list: Cloud[] = [];
+  let x = 5;
+  const rnd = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646;
+  for (let i = 0; i < 14; i++) {
+    const mat = new SpriteMaterial({
+      map: textures[i % 3],
+      color: new Color('#a9b9d6'),
+      opacity: 0.16 + rnd() * 0.14,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    });
+    const sprite = new Sprite(mat);
+    const w = 7 + rnd() * 7;
+    sprite.scale.set(w, w * 0.42, 1);
+    sprite.position.set(-16 + rnd() * 32, 2.2 + rnd() * 2.6, -9 + rnd() * 11);
+    group.add(sprite);
+    list.push({ sprite, speed: (0.08 + rnd() * 0.12) * (rnd() < 0.5 ? -1 : 1) });
+  }
+  return { group, clouds: list };
+}
+
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export async function createMassif(container: HTMLElement, { url, onFrame }: MassifOptions): Promise<Massif> {
@@ -225,7 +275,8 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
   canvas.setAttribute('aria-hidden', 'true');
 
   const scene = new Scene();
-  scene.add(sky(), stars(), moon());
+  const sea = clouds();
+  scene.add(sky(), stars(), moon(), sea.group);
 
   const gltf = await new GLTFLoader().loadAsync(url);
   const summits: Record<string, Vector3> = {};
@@ -305,7 +356,10 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
 
   const tmp = new Vector3();
   let raf = 0;
+  let last = performance.now();
   function frame(now: number) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
     raf = requestAnimationFrame(frame);
     if (!visible) return;
     if (t0 >= 0) {
@@ -321,6 +375,13 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
       }
     }
     // très léger balancement, comme une respiration de la caméra
+    if (!reduceMotion) {
+      for (const c of sea.clouds) {
+        c.sprite.position.x += c.speed * dt;
+        if (c.sprite.position.x > 18) c.sprite.position.x = -18;
+        if (c.sprite.position.x < -18) c.sprite.position.x = 18;
+      }
+    }
     const sway = reduceMotion ? 0 : Math.sin(now / 4200) * 0.18;
     camera.position.set(eye.x + sway, eye.y + sway * 0.3, eye.z);
     camera.lookAt(target);

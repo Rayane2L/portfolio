@@ -33,6 +33,7 @@ export function Home() {
   const engine = useRef<Massif | null>(null);
   const [ready, setReady] = useState(false);
   const [leaving, setLeaving] = useState<string | null>(null);
+  const [veil, setVeil] = useState(false);
 
   useEffect(() => {
     const el = stage.current;
@@ -71,6 +72,7 @@ export function Home() {
     const onShow = (e: PageTransitionEvent) => {
       if (e.persisted) {
         setLeaving(null);
+        setVeil(false);
         void engine.current?.focus(null);
       }
     };
@@ -92,8 +94,13 @@ export function Home() {
     } catch {
       /* stockage indisponible : le retour se fera depuis la vue d'ensemble */
     }
+    // les nuages se referment pendant la seconde moitié de l'ascension, la page s'ouvre dedans
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = reduce ? 0 : window.setTimeout(() => setVeil(true), 650);
     await m.focus(d.id);
-    location.href = d.href;
+    if (!reduce) await new Promise((r) => setTimeout(r, 450));
+    clearTimeout(timer);
+    location.href = reduce ? d.href : `${d.href}#nuages`;
   }
 
   const flag = (d: Destination, climber = false) => (
@@ -125,6 +132,7 @@ export function Home() {
 
   return (
     <div className="relative h-[100svh] min-h-[34rem] w-full overflow-hidden bg-[#0b1220]">
+      <div id="nuages" aria-hidden="true" className={`voile ${veil ? 'voile-on' : ''}`} />
       <img
         src="./assets/massif.webp"
         alt=""

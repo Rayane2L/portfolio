@@ -2,7 +2,7 @@
 
 Site de [Rayane LALI](https://rayane2l.github.io/portfolio/), étudiant en cybersécurité à Epitech Nice.
 
-L'accueil est un massif enneigé au clair de lune, modélisé dans Blender et affiché en 3D : chaque montagne mène à une page (Parcours, Projets, Compétences) et un alpiniste en tenue noire et short baggy, piolet en main, qui regarde les sommets, mène au contact. Choisir une montagne y fait monter la caméra avant d'ouvrir la page. Les pages intérieures restent sobres, sur fond noir.
+L'accueil est un massif enneigé au clair de lune, modélisé dans Blender et affiché en 3D : chaque montagne mène à une page (Parcours, Projets, Compétences) et un alpiniste en tenue noire et short baggy, piolet en main, qui regarde les sommets, mène au contact. Choisir une montagne y fait monter la caméra dans les nuages avant d'ouvrir la page, qui apparaît quand ils se dissipent ; des nuages discrets dérivent autour des sommets. Les pages intérieures restent sobres, sur fond noir.
 
 ## Stack
 

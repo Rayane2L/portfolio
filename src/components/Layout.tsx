@@ -12,13 +12,14 @@ export const container = 'mx-auto w-full max-w-[80rem] px-[max(1.25rem,env(safe-
 export function Layout({ children }: LayoutProps) {
   return (
     <>
+      <div id="nuages" aria-hidden="true" className="voile" />
       <a href="#contenu" className="absolute left-4 top-0 z-20 -translate-y-[120%] bg-panel px-4 py-2.5 text-ink focus:translate-y-0">
         Aller au contenu
       </a>
 
       <header className="border-b border-rule">
         <div className={`${container} flex items-center justify-between gap-x-8 py-2 sm:py-3`}>
-          <a href="./index.html" className="inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-semibold text-ink no-underline hover:text-white">
+          <a href="./index.html#nuages" className="inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-semibold text-ink no-underline hover:text-white">
             <span aria-hidden="true">←</span> Retour au massif
           </a>
           <span translate="no" className="text-sm text-dim">
