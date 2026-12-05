@@ -1,19 +1,21 @@
 // Tout le texte du site. Règles : ne rien inventer, « autour de Nice », pas d'emojis.
 
-export type PageId = 'index' | 'projets' | 'parcours' | 'contact';
+export type PageId = 'index' | 'projets' | 'parcours' | 'competences' | 'contact';
 
-export interface NavItem {
-  id: PageId;
+export interface Destination {
+  /** Page visée ; c'est aussi le repère du modèle 3D (« sommet-<id> », ou l'alpiniste pour contact). */
+  id: Exclude<PageId, 'index'>;
   label: string;
   href: string;
 }
 
-export const NAV: NavItem[] = [
-  { id: 'index', label: 'Accueil', href: './index.html' },
-  { id: 'projets', label: 'Projets', href: './projets.html' },
+/** Les montagnes de l'accueil, puis l'alpiniste. */
+export const MOUNTAINS: Destination[] = [
   { id: 'parcours', label: 'Parcours', href: './parcours.html' },
-  { id: 'contact', label: 'Contact', href: './contact.html' },
+  { id: 'projets', label: 'Projets', href: './projets.html' },
+  { id: 'competences', label: 'Compétences', href: './competences.html' },
 ];
+export const CLIMBER: Destination = { id: 'contact', label: 'Me contacter', href: './contact.html' };
 
 export const LINKS = {
   github: { label: 'github.com/Rayane2L', href: 'https://github.com/Rayane2L' },

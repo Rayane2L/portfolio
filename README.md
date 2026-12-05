@@ -2,20 +2,23 @@
 
 Site de [Rayane LALI](https://rayane2l.github.io/portfolio/), étudiant en cybersécurité à Epitech Nice.
 
-Site sobre sur fond noir : texte gris clair, un seul bleu pour les liens et les stacks, sans effet lumineux ni animation.
+L'accueil est un massif enneigé au clair de lune, modélisé dans Blender et affiché en 3D : chaque montagne mène à une page (Parcours, Projets, Compétences) et un alpiniste encapuchonné mène au contact. Choisir une montagne y fait monter la caméra avant d'ouvrir la page. Les pages intérieures restent sobres, sur fond noir.
 
 ## Stack
 
 - React 19 + TypeScript, Tailwind CSS 4, construit avec Vite
 - Pages pré-rendues à la construction : le contenu se lit sans JavaScript et reste indexable
+- three.js pour le massif, chargé seulement sur l'accueil ; sans WebGL, l'image rendue par Blender reste en fond et les rubriques s'affichent en liste
+- Blender 5.3 (script Python) pour le relief et l'alpiniste, 200 Ko
 
 ## Pages
 
 | Fichier | Contenu |
 |---|---|
-| `index.html` | Accueil : présentation, recherche, aperçu des projets, du parcours et des contacts |
+| `index.html` | Accueil : le massif, avec nom, spécialités et recherche |
 | `projets.html` | Projets par domaine (cybersécurité, IA et data, développement, électronique et produit), puis modules d'apprentissage |
-| `parcours.html` | Formation, expériences, compétences, langues |
+| `parcours.html` | Présentation, formation, expériences, langues, recherche |
+| `competences.html` | Compétences par domaine |
 | `contact.html` | GitHub, LinkedIn, e-mail |
 
 ## Commandes
@@ -36,14 +39,19 @@ npm run build
 npm run preview
 ```
 
+`npm run model` reconstruit le massif : Blender génère `public/models/massif.glb`, l'image de fond `public/assets/massif.webp` et des aperçus dans `blender/previews/`. Le chemin de Blender se change avec la variable `BLENDER`.
+
 ## Structure
 
 ```
-blender/atheris.py      ancien modèle 3D de l'Atheris (script Blender), plus utilisé par le site
-public/                 polices, favicon
+blender/massif.py       massif, sommets et alpiniste (script Blender) ; massif.blend à ouvrir dans Blender
+blender/atheris.py      ancien modèle 3D de l'Atheris, plus utilisé par le site
+public/                 polices, favicon, image de fond, modèle 3D
 scripts/prerender.mjs   pré-rendu des pages
 src/data/content.ts     tout le texte du site
-src/pages.tsx           les quatre pages
+src/pages.tsx           les pages intérieures
+src/components/Home.tsx l'accueil : massif, fanions, ascension vers les pages
+src/montagne/massif3d.ts rendu 3D : neige, lune, contre-jour de l'alpiniste, caméra
 src/components/         mise en page et blocs réutilisables
 ```
 
@@ -53,7 +61,7 @@ Chaque push sur `main` lance `.github/workflows/deploy.yml` : vérification des 
 
 ## Sécurité
 
-- Content-Security-Policy stricte en production : `default-src 'none'`, scripts, styles, images et polices en `'self'`, aucune requête réseau depuis la page (`connect-src 'none'`).
+- Content-Security-Policy stricte en production : `default-src 'none'`, scripts, styles, images et polices en `'self'`, requêtes réseau limitées au site (`connect-src 'self'`, pour le modèle 3D).
 - Aucune requête tierce : polices hébergées avec le site, pas de CDN ni de traceur.
 
 ## Polices

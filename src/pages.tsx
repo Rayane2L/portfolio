@@ -1,111 +1,12 @@
 import type { JSX } from 'react';
-import { BIO, DOMAINS, EXPERIENCES, FOCUS, FORMATION, LANGUAGES, LINKS, MODULES, SEARCH, SKILLS, type PageId } from './data/content';
+import { BIO, DOMAINS, EXPERIENCES, FORMATION, LANGUAGES, LINKS, MODULES, SEARCH, SKILLS, type PageId } from './data/content';
 import { Availability, Facts, PageTitle, Row, Rows, Section, Side, Stack } from './components/blocks';
 import { Layout } from './components/Layout';
-import { Massif } from './components/Massif';
+import { Home } from './components/Home';
 
 const PROJECT_COUNT = DOMAINS.reduce((n, d) => n + d.projects.length, 0);
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
-const button =
-  'inline-flex min-h-11 items-center rounded-md px-5 text-[0.9375rem] font-semibold no-underline transition-colors duration-150 ease-out';
-
-/* ---------- accueil ---------- */
-
-function Home() {
-  return (
-    <>
-      <section aria-label="Présentation rapide" className="pb-6 pt-16 sm:pt-24">
-        <p className="font-mono text-xs uppercase tracking-[0.14em] text-dim">Cybersécurité · Epitech Nice</p>
-        <h1 translate="no" className="mt-4 text-[clamp(2.75rem,7vw,5rem)] leading-[1.05] tracking-tight">
-          Rayane LALI
-        </h1>
-        <p className="mt-4 text-[clamp(1.125rem,2vw,1.5rem)] text-soft">Étudiant en cybersécurité à Epitech Nice</p>
-        <p className="mt-3 font-mono text-sm text-dim">{FOCUS}</p>
-
-        <div className="mt-8">
-          <Availability text={SEARCH} />
-        </div>
-
-        <div className="mt-8 flex flex-wrap gap-3">
-          <a href="./projets.html" className={`${button} bg-ink text-bg hover:bg-white hover:text-bg`}>
-            Voir les projets
-          </a>
-          <a href="./contact.html" className={`${button} border border-rule-strong text-ink hover:border-soft hover:text-ink`}>
-            Me contacter
-          </a>
-        </div>
-      </section>
-
-      <Section title="Présentation">
-        <p className="max-w-[68ch] text-[1.0625rem] text-soft text-pretty">{BIO}</p>
-      </Section>
-
-      <Section title="Aperçu">
-        <div className="grid gap-x-10 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
-          <div>
-            <h3 className="text-base">
-              <a href="./projets.html">Projets</a>
-            </h3>
-            <ul className="mt-3 space-y-3 text-[0.9375rem]">
-              {DOMAINS.map((d) => (
-                <li key={d.dir}>
-                  <p className="text-ink">
-                    {d.label} <span className="font-mono text-xs text-dim">{d.projects.length}</span>
-                  </p>
-                  <p className="text-dim">{d.projects.map((p) => p.name).join(', ')}</p>
-                </li>
-              ))}
-              <li>
-                <p className="text-ink">
-                  Modules Epitech <span className="font-mono text-xs text-dim">{MODULES.length}</span>
-                </p>
-                <p className="text-dim">{MODULES.map((m) => m.name).join(', ')}</p>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="text-base">
-              <a href="./parcours.html">Parcours</a>
-            </h3>
-            <ul className="mt-3 space-y-3 text-[0.9375rem]">
-              <li>
-                <p className="text-ink">Formation</p>
-                <p className="text-dim">Epitech Nice, Bachelor (2e année), 2025 – 2028</p>
-              </li>
-              <li>
-                <p className="text-ink">Expériences</p>
-                <ul className="text-dim">
-                  {EXPERIENCES.map((e) => (
-                    <li key={e.short}>{e.short}</li>
-                  ))}
-                </ul>
-              </li>
-              <li>
-                <p className="text-ink">Langues</p>
-                <p className="text-dim">{LANGUAGES.map((l) => `${l.label} (${l.value})`).join(', ')}</p>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="text-base">
-              <a href="./contact.html">Contact</a>
-            </h3>
-            <ul className="mt-3 space-y-1 text-[0.9375rem]">
-              {Object.values(LINKS).map((l) => (
-                <li key={l.href}>
-                  <a href={l.href} rel={l.href.startsWith('http') ? 'noopener noreferrer' : undefined} translate="no" className="inline-block py-1 [overflow-wrap:anywhere]">
-                    {l.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </Section>
-    </>
-  );
-}
 
 /* ---------- projets ---------- */
 
@@ -167,6 +68,10 @@ function Background() {
     <>
       <PageTitle title="Parcours" />
 
+      <Section title="Présentation">
+        <p className="max-w-[68ch] text-[1.0625rem] text-soft text-pretty">{BIO}</p>
+      </Section>
+
       <Section title="Formation">
         <Facts items={FORMATION} />
       </Section>
@@ -186,18 +91,6 @@ function Background() {
         </Rows>
       </Section>
 
-      <Section title="Compétences">
-        <Massif />
-        <dl className="divide-y divide-rule border-y border-rule">
-          {SKILLS.map((g) => (
-            <div key={g.label} className="grid gap-y-2 py-4 md:grid-cols-[11rem_minmax(0,1fr)] md:gap-x-8">
-              <dt className="font-mono text-[0.6875rem] uppercase leading-6 tracking-[0.12em] text-dim">{g.label}</dt>
-              <dd className="text-[0.9375rem] text-soft">{g.items.join(' · ')}</dd>
-            </div>
-          ))}
-        </dl>
-      </Section>
-
       <Section title="Langues">
         <Facts items={LANGUAGES} />
       </Section>
@@ -206,6 +99,27 @@ function Background() {
         <Availability text={SEARCH}>
           <a href="./contact.html">Me contacter</a>
         </Availability>
+      </Section>
+    </>
+  );
+}
+
+/* ---------- compétences ---------- */
+
+function Skills() {
+  return (
+    <>
+      <PageTitle title="Compétences" />
+
+      <Section title="Par domaine">
+        <dl className="divide-y divide-rule border-y border-rule">
+          {SKILLS.map((g) => (
+            <div key={g.label} className="grid gap-y-2 py-4 md:grid-cols-[11rem_minmax(0,1fr)] md:gap-x-8">
+              <dt className="font-mono text-[0.6875rem] uppercase leading-6 tracking-[0.12em] text-dim">{g.label}</dt>
+              <dd className="text-[0.9375rem] text-soft">{g.items.join(' · ')}</dd>
+            </div>
+          ))}
+        </dl>
       </Section>
     </>
   );
@@ -244,9 +158,10 @@ function Contact() {
   );
 }
 
-const PAGES: Record<PageId, () => JSX.Element> = { index: Home, projets: Projects, parcours: Background, contact: Contact };
+const PAGES: Record<Exclude<PageId, 'index'>, () => JSX.Element> = { projets: Projects, parcours: Background, competences: Skills, contact: Contact };
 
 export function App({ page }: { page: PageId }) {
+  if (page === 'index') return <Home />;
   const Page = PAGES[page];
   return (
     <Layout page={page}>

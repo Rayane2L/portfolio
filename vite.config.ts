@@ -3,7 +3,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-const pages = ['index', 'projets', 'parcours', 'contact'];
+const pages = ['index', 'projets', 'parcours', 'competences', 'contact'];
 
 // CSP stricte en production uniquement : le serveur de dev de Vite injecte des scripts en ligne.
 const CSP = [

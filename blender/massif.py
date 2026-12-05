@@ -1,11 +1,13 @@
-# Massif enneigé du portfolio : un sommet par catégorie de compétences.
+# Massif enneigé de l'accueil : un sommet par rubrique (Projets, Parcours, Compétences)
+# et un alpiniste encapuchonné sur un rocher au premier plan (Contact).
 # Usage : blender --background --factory-startup --python blender/massif.py -- <dossier glb> <dossier aperçus>
 #
 # Le terrain est un champ de hauteurs (sommets gaussiens + bruit de crêtes), simplifié par
 # un Decimate pour rester léger sur le web. Le glb ne contient que les positions et les
 # indices : la neige, la roche et la lumière de lune sont calculées par le shader du site
 # (et par le matériau ci-dessous pour les aperçus Blender).
-# Chaque sommet est exporté comme un nœud vide « sommet-<id> » placé sur son point culminant.
+# Chaque sommet est exporté comme un nœud vide « sommet-<id> » placé sur son point culminant,
+# l'alpiniste comme un maillage « alpiniste » avec un nœud vide « alpiniste-tete ».
 
 import math
 import os
@@ -24,18 +26,20 @@ os.makedirs(PREVIEW_DIR, exist_ok=True)
 # ---------- relief ----------
 # (id, x, y, hauteur, rayon) ; y croît vers le fond, la caméra regarde depuis y négatif.
 PEAKS = [
-    ("cyber", 0.0, 2.2, 6.4, 3.4),
-    ("web", 6.4, 3.6, 5.1, 3.0),
-    ("langages", -6.6, 4.0, 4.8, 3.0),
-    ("ia-data", -3.4, -0.9, 3.9, 2.4),
-    ("infra", 3.6, -0.6, 3.6, 2.3),
-    ("electronique", -11.2, 1.6, 3.0, 2.4),
+    ("projets", 0.0, 2.4, 6.6, 3.5),
+    ("parcours", -7.0, 3.6, 5.3, 3.1),
+    ("competences", 6.8, 3.2, 5.6, 3.1),
 ]
-# crêtes de fond, sans nom, pour l'impression de massif
+# crêtes sans nom, pour l'impression de massif
 FILLERS = [
     (-9.5, 8.5, 4.2, 3.6), (-2.5, 9.5, 4.8, 3.8), (4.5, 9.8, 4.6, 3.6), (11.0, 8.0, 4.0, 3.4),
-    (10.5, 1.5, 2.6, 2.2), (-14.0, 6.5, 3.4, 3.0), (15.0, 5.0, 3.2, 3.0), (0.5, 6.0, 4.2, 3.0),
+    (-3.6, -0.6, 3.4, 2.3), (3.4, -0.3, 3.2, 2.2), (11.5, 1.5, 3.0, 2.4), (-12.0, 1.8, 3.2, 2.6),
+    (-14.0, 6.5, 3.4, 3.0), (15.0, 5.0, 3.2, 3.0), (0.5, 6.5, 4.4, 3.0),
 ]
+# rocher du premier plan où se tient l'alpiniste
+OUTCROP = (3.6, -5.0, 1.6, 1.2)
+# taille de l'alpiniste : assez grand pour se détacher dans la vue d'ensemble
+CLIMBER_SCALE = 1.6
 
 X0, X1, Y0, Y1 = -17.0, 17.0, -6.0, 12.0
 NX, NY = 260, 140
@@ -56,6 +60,7 @@ def height(x, y):
         h = max(h, bump(x, y, cx, cy, ph, r))
     for cx, cy, ph, r in FILLERS:
         h = max(h, bump(x, y, cx, cy, ph, r))
+    h = max(h, bump(x, y, *OUTCROP))
     # déformation du domaine : arêtes sinueuses plutôt que cônes réguliers
     w = noise.noise_vector(Vector((x * 0.12, y * 0.12, 1.7)), noise_basis="PERLIN_ORIGINAL")
     p = Vector(((x + 2.2 * w.x) * 0.24, (y + 2.2 * w.y) * 0.24, 0.0))
@@ -112,6 +117,78 @@ for pid, cx, cy, _, r in PEAKS:
     scene.collection.objects.link(e)
     print("SOMMET", pid, tuple(round(c, 2) for c in best))
 
+# ---------- alpiniste ----------
+ox, oy = OUTCROP[0], OUTCROP[1]
+base = None
+for v in terrain.data.vertices:
+    if math.hypot(v.co.x - ox, v.co.y - oy) < 0.55 and (base is None or v.co.z > base.z):
+        base = v.co.copy()
+base.z -= 0.04  # pieds légèrement enfoncés dans la neige
+
+parts = []
+
+
+def part(obj):
+    parts.append(obj)
+    return obj
+
+
+def cyl(r1, r2, depth, loc, rot=(0, 0, 0), verts=10):
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=depth, location=loc, rotation=rot)
+    return part(bpy.context.object)
+
+
+def ball(r, loc, scale=(1, 1, 1), seg=12):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=seg // 2 + 1, radius=r, location=loc)
+    o = bpy.context.object
+    o.scale = scale
+    return part(o)
+
+
+def box(size, loc, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
+    o = bpy.context.object
+    o.scale = size
+    return part(o)
+
+
+# silhouette d'environ 1,3 unité : long manteau à capuche qui cache le corps, piolet à la main.
+# Construite face à -y (vers la caméra), puis tournée de trois quarts.
+cyl(0.06, 0.05, 0.3, (-0.08, 0.0, 0.15))                                 # jambes sous le manteau
+cyl(0.06, 0.05, 0.3, (0.09, 0.03, 0.15), (math.radians(6), 0, 0))
+box((0.11, 0.19, 0.07), (-0.08, -0.03, 0.035))                           # chaussures
+box((0.11, 0.19, 0.07), (0.1, 0.0, 0.035))
+cyl(0.34, 0.15, 0.82, (0, 0.02, 0.66), verts=12)                         # manteau évasé
+ball(0.2, (0, 0.02, 1.06), (1.15, 0.9, 0.55))                            # épaules
+box((0.3, 0.16, 0.44), (0, 0.2, 0.86), (math.radians(-8), 0, 0))         # sac à dos
+ball(0.12, (0, -0.02, 1.2))                                              # tête (dans l'ombre de la capuche)
+ball(0.16, (0, 0.03, 1.22), (1, 1.12, 1.15))                             # capuche
+cyl(0.075, 0.0, 0.26, (0, 0.17, 1.31), (math.radians(-62), 0, 0), 8)     # pointe de la capuche, retombant dans le dos
+cyl(0.06, 0.05, 0.5, (0.27, -0.12, 0.86), (math.radians(28), math.radians(-24), 0))  # bras tendu vers le piolet
+cyl(0.06, 0.05, 0.46, (-0.26, 0.0, 0.84), (0, math.radians(14), 0))       # bras le long du corps
+cyl(0.022, 0.018, 0.98, (0.4, -0.3, 0.49), (math.radians(6), math.radians(-5), 0), 6)  # manche du piolet
+box((0.24, 0.04, 0.045), (0.42, -0.26, 0.99), (0, 0, math.radians(-12))) # tête du piolet
+
+bpy.ops.object.select_all(action="DESELECT")
+for o in parts:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = parts[0]
+bpy.ops.object.join()
+climber = bpy.context.object
+climber.name = "alpiniste"
+climber.data.name = "alpiniste"
+bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+climber.location = base
+climber.rotation_euler = (0, 0, math.radians(-32))  # trois quarts
+climber.scale = (CLIMBER_SCALE,) * 3
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+for p in climber.data.polygons:
+    p.use_smooth = False
+head = bpy.data.objects.new("alpiniste-tete", None)
+head.location = base + Vector((0, 0, 1.42 * CLIMBER_SCALE))
+scene.collection.objects.link(head)
+print("ALPINISTE", tuple(round(c, 2) for c in base), len(climber.data.polygons), "faces")
+
 # ---------- matériau des aperçus : neige selon altitude et pente ----------
 mat = bpy.data.materials.new("neige-roche")
 mat.use_nodes = True
@@ -145,6 +222,12 @@ nt.links.new(both.outputs[0], mix.inputs["Factor"])
 nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
 nt.links.new(bsdf.outputs[0], out.inputs[0])
 terrain.data.materials.append(mat)
+
+dark = bpy.data.materials.new("alpiniste")
+dark.use_nodes = True
+dark.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.012, 0.016, 0.026, 1)
+dark.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.7
+climber.data.materials.append(dark)
 for p in terrain.data.polygons:
     p.use_smooth = False
 
@@ -153,6 +236,8 @@ bpy.ops.object.select_all(action="DESELECT")
 terrain.select_set(True)
 for pid in summits:
     bpy.data.objects[f"sommet-{pid}"].select_set(True)
+climber.select_set(True)
+head.select_set(True)
 glb = os.path.join(OUT_DIR, "massif.glb")
 bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", use_selection=True, export_yup=True,
                           export_apply=True, export_normals=False, export_texcoords=False,
@@ -198,8 +283,20 @@ def shot(name, eye, target):
     bpy.ops.render.render(write_still=True)
 
 
-shot("massif-ensemble.png", (0, -19, 6.5), (0, 3, 2.2))
-c = summits["cyber"]
-shot("massif-cyber.png", (c.x + 3.5, c.y - 7.5, c.z + 1.2), (c.x, c.y, c.z - 0.6))
+# même cadrage que la vue d'ensemble du site en 16:9 (voir fitOverview dans massif3d.ts)
+cam_data.sensor_fit = "VERTICAL"
+cam_data.sensor_height = 24
+cam_data.lens = 12 / math.tan(math.radians(18))
+shot("massif-ensemble.png", (-0.6, -16.95, 5.33), (-0.6, 2.5, 3.6))
+c = climber.location
+shot("massif-alpiniste.png", (base.x - 2.2, base.y - 5.4, base.z + 1.6), (base.x, base.y, base.z + 1.1))
+
+# image de fond de l'accueil (pendant le chargement, et sans WebGL)
+scene.render.image_settings.file_format = "WEBP"
+scene.render.image_settings.quality = 78
+look(cam, (-0.6, -16.95, 5.33), (-0.6, 2.5, 3.6))
+scene.render.resolution_x, scene.render.resolution_y = 1920, 1080
+scene.render.filepath = os.path.join(os.path.dirname(OUT_DIR), "assets", "massif.webp")
+bpy.ops.render.render(write_still=True)
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), "massif.blend"))

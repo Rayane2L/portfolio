@@ -1,6 +1,7 @@
 // Massif enneigé au clair de lune (modèle : blender/massif.py).
-// Le glb ne contient que le relief et un nœud vide par sommet ; la neige, la roche,
-// la lumière de lune et la brume sont calculées ici, dans le shader.
+// Le glb contient le relief, l'alpiniste et un nœud vide par sommet ; la neige, la roche,
+// la lumière de lune, le contre-jour de l'alpiniste et la brume sont calculés ici.
+// Repères : « sommet-<page> » pour chaque montagne, « alpiniste-tete » pour Contact.
 
 import {
   BackSide,
@@ -33,7 +34,10 @@ export interface MassifOptions {
 }
 
 export interface Massif {
-  focus: (id: string | null) => void;
+  /** Vole vers un repère (ou la vue d'ensemble) ; la promesse se résout à l'arrivée. */
+  focus: (id: string | null) => Promise<void>;
+  /** Place la caméra sur un repère sans animation (retour d'une page). */
+  jump: (id: string) => void;
   destroy: () => void;
 }
 
@@ -43,7 +47,7 @@ const FOG = new Color('#0e1626');
 const MOON_DIR = new Vector3(-0.55, 0.62, 0.56).normalize();
 
 // vue d'ensemble : cadrée pour que tous les sommets tiennent dans la largeur (voir fitOverview)
-const MASSIF_X = [-13.2, 8.6];
+const MASSIF_X = [-10.6, 9.4];
 const OVERVIEW = { eye: new Vector3(0, 6.2, 19.5), target: new Vector3(0, 2.6, -3) };
 
 const terrainMaterial = () =>
@@ -102,6 +106,33 @@ const terrainMaterial = () =>
     `,
   });
 
+// alpiniste : silhouette sombre, bord éclairé en contre-jour par la lune
+const climberMaterial = () =>
+  new ShaderMaterial({
+    uniforms: { uMoon: { value: MOON_DIR } },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vWorld = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uMoon;
+      varying vec3 vWorld;
+      void main() {
+        vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+        vec3 v = normalize(cameraPosition - vWorld);
+        if (dot(n, v) < 0.0) n = -n;
+        float rim = pow(1.0 - max(dot(n, v), 0.0), 1.8);
+        float moon = max(dot(n, uMoon), 0.0);
+        vec3 color = vec3(0.018, 0.022, 0.035) + moon * vec3(0.05, 0.06, 0.09) + rim * vec3(0.5, 0.62, 0.88);
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `,
+  });
+
 function sky(): Mesh {
   const mat = new ShaderMaterial({
     side: BackSide,
@@ -139,8 +170,8 @@ function moonDisc(): Mesh {
     vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader: 'void main(){gl_FragColor=vec4(0.86,0.9,0.97,1.0);}',
   }));
-  // disque placé en haut à gauche du ciel, derrière le massif (la lumière, elle, vient de face)
-  m.position.set(-0.3, 0.17, -0.94).normalize().multiplyScalar(150);
+  // disque placé en haut à droite du ciel, derrière le massif (la lumière, elle, vient de face)
+  m.position.set(0.42, 0.2, -0.88).normalize().multiplyScalar(150);
   return m;
 }
 
@@ -161,11 +192,18 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
   const gltf = await new GLTFLoader().loadAsync(url);
   const summits: Record<string, Vector3> = {};
   const material = terrainMaterial();
+  const climber = climberMaterial();
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o: Object3D) => {
-    if ((o as Mesh).isMesh) (o as Mesh).material = material;
+    if ((o as Mesh).isMesh) {
+      // le nom peut être porté par le nœud parent du maillage
+      let isClimber = false;
+      for (let p: Object3D | null = o; p; p = p.parent) if (p.name === 'alpiniste') isClimber = true;
+      (o as Mesh).material = isClimber ? climber : material;
+    }
     const m = /^sommet-(.+)$/.exec(o.name);
     if (m) summits[m[1]] = o.getWorldPosition(new Vector3());
+    if (o.name === 'alpiniste-tete') summits.contact = o.getWorldPosition(new Vector3());
   });
   scene.add(gltf.scene);
   container.prepend(canvas);
@@ -176,20 +214,27 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
   let from = { eye: eye.clone(), target: target.clone() };
   let to = { eye: eye.clone(), target: target.clone() };
   let t0 = -1;
-  const DURATION = reduceMotion ? 0 : 1700;
+  let arrive: (() => void) | null = null;
+  const DURATION = reduceMotion ? 0 : 1500;
 
   function vantage(id: string) {
     const s = summits[id];
-    // face au sommet, un peu en contrebas, légèrement décalé pour lire le relief
-    return { eye: new Vector3(s.x + 2.2, s.y + 0.4, s.z + 6.8), target: new Vector3(s.x, s.y - 0.5, s.z) };
+    if (id === 'contact') {
+      // à hauteur de la capuche, de trois quarts
+      return { eye: new Vector3(s.x - 1.7, s.y - 0.3, s.z + 4.0), target: new Vector3(s.x, s.y - 0.7, s.z) };
+    }
+    // juste sous le sommet, comme au terme de l'ascension
+    return { eye: new Vector3(s.x + 1.6, s.y + 0.3, s.z + 4.2), target: new Vector3(s.x, s.y - 0.3, s.z) };
   }
 
   function fitOverview() {
-    const cx = (MASSIF_X[0] + MASSIF_X[1]) / 2;
-    const half = (MASSIF_X[1] - MASSIF_X[0]) / 2;
+    // en portrait on rogne les crêtes extérieures pour garder les sommets et l'alpiniste assez grands
+    const [x0, x1] = camera.aspect < 1 ? [-8.4, 7.4] : MASSIF_X;
+    const cx = (x0 + x1) / 2;
+    const half = (x1 - x0) / 2;
     const hfov = 2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
     const dist = Math.max(16, half / Math.tan(hfov / 2) + 3);
-    OVERVIEW.target.set(cx, 3.6, -2.5);
+    OVERVIEW.target.set(cx, camera.aspect < 1 ? 4.8 : 4.4, -2.5);
     OVERVIEW.eye.set(cx, 3.0 + dist * 0.12, -2.5 + dist);
   }
 
@@ -226,8 +271,13 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
       const k = DURATION ? Math.min(1, (now - t0) / DURATION) : 1;
       const e = ease(k);
       eye.lerpVectors(from.eye, to.eye, e);
+      eye.y += Math.sin(Math.PI * e) * 0.8; // trajectoire en arc : on s'élève vers le sommet
       target.lerpVectors(from.target, to.target, e);
-      if (k === 1) t0 = -1;
+      if (k === 1) {
+        t0 = -1;
+        arrive?.();
+        arrive = null;
+      }
     }
     // très léger balancement, comme une respiration de la caméra
     const sway = reduceMotion ? 0 : Math.sin(now / 4200) * 0.18;
@@ -250,6 +300,14 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
       from = { eye: eye.clone(), target: target.clone() };
       to = id && summits[id] ? vantage(id) : { eye: OVERVIEW.eye.clone(), target: OVERVIEW.target.clone() };
       t0 = performance.now();
+      return new Promise<void>((resolve) => (arrive = resolve));
+    },
+    jump(id) {
+      if (!summits[id]) return;
+      const v = vantage(id);
+      eye.copy(v.eye);
+      target.copy(v.target);
+      from = { eye: eye.clone(), target: target.clone() };
     },
     destroy() {
       cancelAnimationFrame(raf);
