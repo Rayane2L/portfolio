@@ -1,0 +1,262 @@
+// Massif enneigé au clair de lune (modèle : blender/massif.py).
+// Le glb ne contient que le relief et un nœud vide par sommet ; la neige, la roche,
+// la lumière de lune et la brume sont calculées ici, dans le shader.
+
+import {
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Mesh,
+  PerspectiveCamera,
+  Points,
+  PointsMaterial,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Vector3,
+  WebGLRenderer,
+  type Object3D,
+} from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+export interface FlagPosition {
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+export interface MassifOptions {
+  url: string;
+  /** Appelé à chaque image avec la position à l'écran (px) du sommet de chaque pic. */
+  onFrame: (positions: Record<string, FlagPosition>) => void;
+}
+
+export interface Massif {
+  focus: (id: string | null) => void;
+  destroy: () => void;
+}
+
+const SKY_TOP = new Color('#04060c');
+const SKY_HORIZON = new Color('#18233a');
+const FOG = new Color('#0e1626');
+const MOON_DIR = new Vector3(-0.55, 0.62, 0.56).normalize();
+
+// vue d'ensemble : cadrée pour que tous les sommets tiennent dans la largeur (voir fitOverview)
+const MASSIF_X = [-13.2, 8.6];
+const OVERVIEW = { eye: new Vector3(0, 6.2, 19.5), target: new Vector3(0, 2.6, -3) };
+
+const terrainMaterial = () =>
+  new ShaderMaterial({
+    uniforms: {
+      uMoon: { value: MOON_DIR },
+      uFog: { value: FOG },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      varying float vDepth;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vWorld = w.xyz;
+        vec4 mv = viewMatrix * w;
+        vDepth = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uMoon;
+      uniform vec3 uFog;
+      varying vec3 vWorld;
+      varying float vDepth;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+      }
+
+      void main() {
+        // normale de facette : rendu taillé, sans normales dans le fichier
+        vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+        if (n.y < 0.0) n = -n;
+
+        float line = 2.0 + 0.5 * (vnoise(vWorld.xz * 0.35) - 0.5);
+        float snow = smoothstep(0.5, 0.7, n.y) * smoothstep(line - 0.35, line + 0.35, vWorld.y);
+        snow = max(snow, smoothstep(5.2, 6.0, vWorld.y) * smoothstep(0.25, 0.45, n.y));
+
+        vec3 rock = vec3(0.07, 0.085, 0.12);
+        vec3 ice = vec3(0.76, 0.83, 0.96);
+        vec3 base = mix(rock, ice, snow);
+
+        float moon = max(dot(n, uMoon), 0.0);
+        vec3 light = vec3(0.2, 0.24, 0.34) + moon * vec3(1.05, 1.1, 1.2);
+        vec3 color = base * light;
+
+        // brume de vallée : plus dense en bas et au loin
+        float fog = 1.0 - exp(-vDepth * 0.022);
+        fog = max(fog, (1.0 - smoothstep(0.2, 2.2, vWorld.y)) * 0.75);
+        color = mix(color, uFog, clamp(fog, 0.0, 0.85));
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `,
+  });
+
+function sky(): Mesh {
+  const mat = new ShaderMaterial({
+    side: BackSide,
+    depthWrite: false,
+    uniforms: { uTop: { value: SKY_TOP }, uHorizon: { value: SKY_HORIZON } },
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uTop; uniform vec3 uHorizon; varying vec3 vDir;
+      void main() { gl_FragColor = vec4(mix(uHorizon, uTop, smoothstep(-0.02, 0.45, vDir.y)), 1.0); }
+    `,
+  });
+  return new Mesh(new SphereGeometry(200, 32, 16), mat);
+}
+
+function stars(): Points {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const n = 700;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const az = rnd() * Math.PI * 2;
+    const el = 0.04 + Math.pow(rnd(), 1.4) * 1.2;
+    pos.set([Math.cos(el) * Math.sin(az) * 180, Math.sin(el) * 180, -Math.cos(el) * Math.cos(az) * 180], i * 3);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  return new Points(g, new PointsMaterial({ color: '#cdd8ee', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.85, fog: false }));
+}
+
+function moonDisc(): Mesh {
+  const m = new Mesh(new SphereGeometry(2.0, 24, 12), new ShaderMaterial({
+    vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader: 'void main(){gl_FragColor=vec4(0.86,0.9,0.97,1.0);}',
+  }));
+  // disque placé en haut à gauche du ciel, derrière le massif (la lumière, elle, vient de face)
+  m.position.set(-0.3, 0.17, -0.94).normalize().multiplyScalar(150);
+  return m;
+}
+
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+export async function createMassif(container: HTMLElement, { url, onFrame }: MassifOptions): Promise<Massif> {
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setClearColor(SKY_HORIZON);
+  const canvas = renderer.domElement;
+  canvas.className = 'absolute inset-0 block h-full w-full';
+  canvas.setAttribute('aria-hidden', 'true');
+
+  const scene = new Scene();
+  scene.add(sky(), stars(), moonDisc());
+
+  const gltf = await new GLTFLoader().loadAsync(url);
+  const summits: Record<string, Vector3> = {};
+  const material = terrainMaterial();
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o: Object3D) => {
+    if ((o as Mesh).isMesh) (o as Mesh).material = material;
+    const m = /^sommet-(.+)$/.exec(o.name);
+    if (m) summits[m[1]] = o.getWorldPosition(new Vector3());
+  });
+  scene.add(gltf.scene);
+  container.prepend(canvas);
+
+  const camera = new PerspectiveCamera(36, 1, 0.1, 400);
+  const eye = OVERVIEW.eye.clone();
+  const target = OVERVIEW.target.clone();
+  let from = { eye: eye.clone(), target: target.clone() };
+  let to = { eye: eye.clone(), target: target.clone() };
+  let t0 = -1;
+  const DURATION = reduceMotion ? 0 : 1700;
+
+  function vantage(id: string) {
+    const s = summits[id];
+    // face au sommet, un peu en contrebas, légèrement décalé pour lire le relief
+    return { eye: new Vector3(s.x + 2.2, s.y + 0.4, s.z + 6.8), target: new Vector3(s.x, s.y - 0.5, s.z) };
+  }
+
+  function fitOverview() {
+    const cx = (MASSIF_X[0] + MASSIF_X[1]) / 2;
+    const half = (MASSIF_X[1] - MASSIF_X[0]) / 2;
+    const hfov = 2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
+    const dist = Math.max(16, half / Math.tan(hfov / 2) + 3);
+    OVERVIEW.target.set(cx, 3.6, -2.5);
+    OVERVIEW.eye.set(cx, 3.0 + dist * 0.12, -2.5 + dist);
+  }
+
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = container;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = w / h < 1 ? 50 : 36;
+    camera.updateProjectionMatrix();
+    const atOverview = to.eye.equals(OVERVIEW.eye);
+    fitOverview();
+    if (atOverview) {
+      to = { eye: OVERVIEW.eye.clone(), target: OVERVIEW.target.clone() };
+      if (t0 < 0) {
+        eye.copy(OVERVIEW.eye);
+        target.copy(OVERVIEW.target);
+      }
+    }
+  }
+  resize();
+  const ro = new ResizeObserver(resize);
+  ro.observe(container);
+
+  let visible = true;
+  const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+  io.observe(container);
+
+  const tmp = new Vector3();
+  let raf = 0;
+  function frame(now: number) {
+    raf = requestAnimationFrame(frame);
+    if (!visible) return;
+    if (t0 >= 0) {
+      const k = DURATION ? Math.min(1, (now - t0) / DURATION) : 1;
+      const e = ease(k);
+      eye.lerpVectors(from.eye, to.eye, e);
+      target.lerpVectors(from.target, to.target, e);
+      if (k === 1) t0 = -1;
+    }
+    // très léger balancement, comme une respiration de la caméra
+    const sway = reduceMotion ? 0 : Math.sin(now / 4200) * 0.18;
+    camera.position.set(eye.x + sway, eye.y + sway * 0.3, eye.z);
+    camera.lookAt(target);
+    renderer.render(scene, camera);
+
+    const w = container.clientWidth, h = container.clientHeight;
+    const out: Record<string, FlagPosition> = {};
+    for (const [id, s] of Object.entries(summits)) {
+      tmp.copy(s).project(camera);
+      out[id] = { x: (tmp.x * 0.5 + 0.5) * w, y: (-tmp.y * 0.5 + 0.5) * h, visible: tmp.z < 1 && Math.abs(tmp.x) < 1.05 && tmp.y < 1.1 };
+    }
+    onFrame(out);
+  }
+  raf = requestAnimationFrame(frame);
+
+  return {
+    focus(id) {
+      from = { eye: eye.clone(), target: target.clone() };
+      to = id && summits[id] ? vantage(id) : { eye: OVERVIEW.eye.clone(), target: OVERVIEW.target.clone() };
+      t0 = performance.now();
+    },
+    destroy() {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      io.disconnect();
+      renderer.dispose();
+      canvas.remove();
+    },
+  };
+}

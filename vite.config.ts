@@ -12,7 +12,7 @@ const CSP = [
   "style-src 'self'",
   "img-src 'self'",
   "font-src 'self'",
-  "connect-src 'none'",
+  "connect-src 'self'", // chargement du modèle 3D du massif
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ');

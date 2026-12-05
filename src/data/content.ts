@@ -361,20 +361,24 @@ export const EXPERIENCES: Experience[] = [
 ];
 
 export interface SkillGroup {
+  /** Sommet du massif (nœud « sommet-<id> » de blender/massif.py). */
+  id: string;
+  /** Nom du sommet affiché sur son fanion. */
+  peak: string;
   label: string;
   items: string[];
 }
 
 export const SKILLS: SkillGroup[] = [
   {
-    label: 'cybersécurité',
+    id: 'cyber', peak: 'Cybersécurité', label: 'cybersécurité',
     items: ['Tests d’intrusion', 'CTF', 'Sécurité réseau', 'Active Directory', 'Détection (Wazuh)', 'OSINT', 'Sécurité des LLM', 'Burp Suite', 'Nmap', 'Wireshark', 'Exegol'],
   },
-  { label: 'langages', items: ['Python', 'JavaScript', 'TypeScript', 'Java', 'C++', 'Bash', 'SQL', 'PHP', 'HTML / CSS'] },
-  { label: 'web et back-end', items: ['React', 'Next.js', 'Node.js', 'Express', 'FastAPI', 'Flask', 'Prisma', 'PostgreSQL', 'MySQL', 'Tailwind CSS'] },
-  { label: 'IA et data', items: ['IA', 'Ollama', 'n8n', 'API OpenAI', 'NLP', 'pandas', 'scikit-learn', 'Streamlit', 'Jupyter'] },
-  { label: 'infra et outils', items: ['Linux', 'Docker', 'Git', 'Prometheus', 'Grafana', 'Caddy', 'Electron', 'LibGDX', 'three.js', 'Blender'] },
-  { label: 'électronique', items: ['Arduino'] },
+  { id: 'langages', peak: 'Langages', label: 'langages', items: ['Python', 'JavaScript', 'TypeScript', 'Java', 'C++', 'Bash', 'SQL', 'PHP', 'HTML / CSS'] },
+  { id: 'web', peak: 'Web et back-end', label: 'web et back-end', items: ['React', 'Next.js', 'Node.js', 'Express', 'FastAPI', 'Flask', 'Prisma', 'PostgreSQL', 'MySQL', 'Tailwind CSS'] },
+  { id: 'ia-data', peak: 'IA et data', label: 'IA et data', items: ['IA', 'Ollama', 'n8n', 'API OpenAI', 'NLP', 'pandas', 'scikit-learn', 'Streamlit', 'Jupyter'] },
+  { id: 'infra', peak: 'Infra et outils', label: 'infra et outils', items: ['Linux', 'Docker', 'Git', 'Prometheus', 'Grafana', 'Caddy', 'Electron', 'LibGDX', 'three.js', 'Blender'] },
+  { id: 'electronique', peak: 'Électronique', label: 'électronique', items: ['Arduino'] },
 ];
 
 export const LANGUAGES: Fact[] = [

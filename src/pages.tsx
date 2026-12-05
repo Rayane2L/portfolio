@@ -2,6 +2,7 @@ import type { JSX } from 'react';
 import { BIO, DOMAINS, EXPERIENCES, FOCUS, FORMATION, LANGUAGES, LINKS, MODULES, SEARCH, SKILLS, type PageId } from './data/content';
 import { Availability, Facts, PageTitle, Row, Rows, Section, Side, Stack } from './components/blocks';
 import { Layout } from './components/Layout';
+import { Massif } from './components/Massif';
 
 const PROJECT_COUNT = DOMAINS.reduce((n, d) => n + d.projects.length, 0);
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
@@ -186,6 +187,7 @@ function Background() {
       </Section>
 
       <Section title="Compétences">
+        <Massif />
         <dl className="divide-y divide-rule border-y border-rule">
           {SKILLS.map((g) => (
             <div key={g.label} className="grid gap-y-2 py-4 md:grid-cols-[11rem_minmax(0,1fr)] md:gap-x-8">
