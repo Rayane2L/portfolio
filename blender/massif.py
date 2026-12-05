@@ -1,5 +1,5 @@
 # Massif enneigé de l'accueil : un sommet par rubrique (Projets, Parcours, Compétences)
-# et un alpiniste encapuchonné sur un rocher au premier plan (Contact).
+# et un alpiniste en tenue, piolet en main, sur un rocher au premier plan face aux sommets (Contact).
 # Usage : blender --background --factory-startup --python blender/massif.py -- <dossier glb> <dossier aperçus>
 #
 # Le terrain est un champ de hauteurs (sommets gaussiens + bruit de crêtes), simplifié par
@@ -39,7 +39,7 @@ FILLERS = [
 # rocher du premier plan où se tient l'alpiniste
 OUTCROP = (3.6, -5.0, 1.6, 1.2)
 # taille de l'alpiniste : assez grand pour se détacher dans la vue d'ensemble
-CLIMBER_SCALE = 1.6
+CLIMBER_SCALE = 1.2
 
 X0, X1, Y0, Y1 = -17.0, 17.0, -6.0, 12.0
 NX, NY = 260, 140
@@ -127,47 +127,102 @@ base.z -= 0.04  # pieds légèrement enfoncés dans la neige
 
 parts = []
 
+# couleurs de la tenue (linéaires) : stockées dans l'attribut « couleur » du maillage
+JACKET = (0.1, 0.17, 0.34)    # doudoune bleu nuit
+JACKET_DK = (0.07, 0.12, 0.25)  # coutures matelassées
+PANTS = (0.035, 0.04, 0.05)   # pantalon d'alpinisme
+GAITER = (0.06, 0.065, 0.075)  # guêtres
+BOOT = (0.09, 0.07, 0.06)     # chaussures
+PACK = (0.14, 0.15, 0.17)     # sac
+ROPE = (0.5, 0.26, 0.08)      # corde lovée, seule touche chaude
+GLOVE = (0.03, 0.03, 0.035)
+METAL = (0.5, 0.53, 0.58)     # tête du piolet
+SHAFT = (0.05, 0.05, 0.06)
 
-def part(obj):
+
+def part(obj, color):
+    me = obj.data
+    attr = me.color_attributes.new("couleur", "BYTE_COLOR", "CORNER")
+    for d in attr.data:
+        d.color = (*color, 1.0)
     parts.append(obj)
     return obj
 
 
-def cyl(r1, r2, depth, loc, rot=(0, 0, 0), verts=10):
-    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=depth, location=loc, rotation=rot)
-    return part(bpy.context.object)
+def limb(a, b, r1, r2, color, verts=8):
+    """Segment conique de a à b (bras, jambe, manche)."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=d.length, location=(a + b) / 2)
+    o = bpy.context.object
+    o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    return part(o, color)
 
 
-def ball(r, loc, scale=(1, 1, 1), seg=12):
+def ball(r, loc, color, scale=(1, 1, 1), seg=10):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=seg // 2 + 1, radius=r, location=loc)
     o = bpy.context.object
     o.scale = scale
-    return part(o)
+    return part(o, color)
 
 
-def box(size, loc, rot=(0, 0, 0)):
+def box(size, loc, color, rot=(0, 0, 0)):
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
     o = bpy.context.object
     o.scale = size
-    return part(o)
+    return part(o, color)
 
 
-# silhouette d'environ 1,3 unité : long manteau à capuche qui cache le corps, piolet à la main.
-# Construite face à -y (vers la caméra), puis tournée de trois quarts.
-cyl(0.06, 0.05, 0.3, (-0.08, 0.0, 0.15))                                 # jambes sous le manteau
-cyl(0.06, 0.05, 0.3, (0.09, 0.03, 0.15), (math.radians(6), 0, 0))
-box((0.11, 0.19, 0.07), (-0.08, -0.03, 0.035))                           # chaussures
-box((0.11, 0.19, 0.07), (0.1, 0.0, 0.035))
-cyl(0.34, 0.15, 0.82, (0, 0.02, 0.66), verts=12)                         # manteau évasé
-ball(0.2, (0, 0.02, 1.06), (1.15, 0.9, 0.55))                            # épaules
-box((0.3, 0.16, 0.44), (0, 0.2, 0.86), (math.radians(-8), 0, 0))         # sac à dos
-ball(0.12, (0, -0.02, 1.2))                                              # tête (dans l'ombre de la capuche)
-ball(0.16, (0, 0.03, 1.22), (1, 1.12, 1.15))                             # capuche
-cyl(0.075, 0.0, 0.26, (0, 0.17, 1.31), (math.radians(-62), 0, 0), 8)     # pointe de la capuche, retombant dans le dos
-cyl(0.06, 0.05, 0.5, (0.27, -0.12, 0.86), (math.radians(28), math.radians(-24), 0))  # bras tendu vers le piolet
-cyl(0.06, 0.05, 0.46, (-0.26, 0.0, 0.84), (0, math.radians(14), 0))       # bras le long du corps
-cyl(0.022, 0.018, 0.98, (0.4, -0.3, 0.49), (math.radians(6), math.radians(-5), 0), 6)  # manche du piolet
-box((0.24, 0.04, 0.045), (0.42, -0.26, 0.99), (0, 0, math.radians(-12))) # tête du piolet
+def ring(major, minor, loc, color, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_torus_add(major_segments=14, minor_segments=5, major_radius=major, minor_radius=minor, location=loc, rotation=rot)
+    return part(bpy.context.object, color)
+
+
+# Alpiniste d'environ 1,8 unité, face à +y : il regarde le massif et tourne le dos à la caméra.
+# Pied droit posé plus haut sur le rocher, main droite sur la tête du piolet planté dans la neige.
+# jambes : cheville -> genou -> hanche
+L_ANKLE, L_KNEE, L_HIP = (-0.12, 0.0, 0.14), (-0.12, -0.02, 0.52), (-0.1, -0.02, 0.92)
+R_ANKLE, R_KNEE, R_HIP = (0.14, 0.22, 0.3), (0.15, 0.3, 0.64), (0.1, 0.02, 0.92)
+for ankle, knee, hip in ((L_ANKLE, L_KNEE, L_HIP), (R_ANKLE, R_KNEE, R_HIP)):
+    limb(ankle, knee, 0.075, 0.07, GAITER)
+    limb(knee, hip, 0.075, 0.095, PANTS)
+    ball(0.075, knee, PANTS)
+box((0.13, 0.3, 0.13), (-0.12, 0.05, 0.065), BOOT)                       # chaussure gauche
+box((0.13, 0.3, 0.13), (0.14, 0.27, 0.215), BOOT, (math.radians(-8), 0, 0))  # chaussure droite, sur une marche
+ball(0.17, (0, -0.02, 0.92), PANTS, (1.15, 0.85, 0.7))                  # bassin
+
+# doudoune matelassée : buste ovale et bandes plus sombres
+ball(0.25, (0, -0.02, 1.2), JACKET, (0.95, 0.72, 1.18), seg=12)
+for z in (1.02, 1.17, 1.32):
+    limb((0, -0.02, z - 0.025), (0, -0.02, z + 0.025), 0.232 - abs(z - 1.2) * 0.25, 0.232 - abs(z - 1.2) * 0.25, JACKET_DK, 12)
+ball(0.2, (0, -0.02, 1.43), JACKET, (1.25, 0.85, 0.45))                  # épaules
+limb((0, -0.02, 1.47), (0, -0.01, 1.55), 0.085, 0.08, JACKET)           # col montant
+
+# tête sous la capuche de la doudoune
+ball(0.11, (0, 0.0, 1.63), GLOVE)
+ball(0.14, (0, -0.025, 1.645), JACKET, (1.0, 1.08, 1.12))
+
+# bras : épaule -> coude -> main
+R_SH, R_EL, R_HAND = (0.25, -0.02, 1.4), (0.33, 0.12, 1.16), (0.32, 0.3, 1.0)
+L_SH, L_EL, L_HAND = (-0.25, -0.02, 1.4), (-0.31, -0.02, 1.13), (-0.3, 0.06, 0.9)
+for sh, el, hand in ((R_SH, R_EL, R_HAND), (L_SH, L_EL, L_HAND)):
+    limb(sh, el, 0.085, 0.075, JACKET)
+    limb(el, hand, 0.075, 0.06, JACKET)
+    ball(0.08, el, JACKET)
+    ball(0.065, hand, GLOVE)
+
+# piolet : manche planté dans la neige devant lui, main posée sur la tête
+limb((0.33, 0.33, 0.97), (0.34, 0.42, 0.02), 0.02, 0.016, SHAFT, 6)
+box((0.035, 0.32, 0.045), (0.33, 0.33, 1.0), METAL, (math.radians(-6), 0, 0))
+limb((0.33, 0.49, 1.0), (0.33, 0.53, 0.95), 0.02, 0.004, METAL, 4)     # pointe du pic
+
+# sac à dos (côté caméra) avec corde lovée
+ball(1.0, (0, -0.24, 1.2), PACK, (0.19, 0.12, 0.29), seg=10)            # corps du sac, arrondi
+ring(0.12, 0.032, (0, -0.24, 1.5), ROPE, (0, 0, 0))                     # corde lovée sous le rabat
+ball(1.0, (0, -0.24, 1.56), PACK, (0.16, 0.11, 0.06), seg=10)           # rabat
+box((0.2, 0.05, 0.14), (0, -0.37, 1.1), PACK)                            # poche frontale
+limb((-0.13, -0.15, 1.45), (-0.14, -0.13, 1.0), 0.02, 0.02, PACK, 4)    # bretelles
+limb((0.13, -0.15, 1.45), (0.14, -0.13, 1.0), 0.02, 0.02, PACK, 4)
 
 bpy.ops.object.select_all(action="DESELECT")
 for o in parts:
@@ -179,13 +234,14 @@ climber.name = "alpiniste"
 climber.data.name = "alpiniste"
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
 climber.location = base
-climber.rotation_euler = (0, 0, math.radians(-32))  # trois quarts
+# tourné vers le sommet des Projets (à sa gauche), de trois quarts pour la caméra
+climber.rotation_euler = (0, 0, math.radians(18))
 climber.scale = (CLIMBER_SCALE,) * 3
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 for p in climber.data.polygons:
     p.use_smooth = False
 head = bpy.data.objects.new("alpiniste-tete", None)
-head.location = base + Vector((0, 0, 1.42 * CLIMBER_SCALE))
+head.location = base + Vector((0, 0, 1.85 * CLIMBER_SCALE))
 scene.collection.objects.link(head)
 print("ALPINISTE", tuple(round(c, 2) for c in base), len(climber.data.polygons), "faces")
 
@@ -223,15 +279,18 @@ nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
 nt.links.new(bsdf.outputs[0], out.inputs[0])
 terrain.data.materials.append(mat)
 
-dark = bpy.data.materials.new("alpiniste")
-dark.use_nodes = True
-dark.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.012, 0.016, 0.026, 1)
-dark.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.7
-climber.data.materials.append(dark)
+outfit = bpy.data.materials.new("tenue")
+outfit.use_nodes = True
+cn = outfit.node_tree.nodes.new("ShaderNodeVertexColor")
+cn.layer_name = "couleur"
+pb = outfit.node_tree.nodes["Principled BSDF"]
+pb.inputs["Roughness"].default_value = 0.75
+outfit.node_tree.links.new(cn.outputs["Color"], pb.inputs["Base Color"])
+climber.data.materials.append(outfit)
 for p in terrain.data.polygons:
     p.use_smooth = False
 
-# ---------- export : positions et indices seulement ----------
+# ---------- export : positions et indices, plus les couleurs de la tenue ----------
 bpy.ops.object.select_all(action="DESELECT")
 terrain.select_set(True)
 for pid in summits:
@@ -239,9 +298,16 @@ for pid in summits:
 climber.select_set(True)
 head.select_set(True)
 glb = os.path.join(OUT_DIR, "massif.glb")
-bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", use_selection=True, export_yup=True,
-                          export_apply=True, export_normals=False, export_texcoords=False,
-                          export_materials="NONE")
+export_kwargs = dict(filepath=glb, export_format="GLB", use_selection=True, export_yup=True,
+                     export_apply=True, export_normals=False, export_texcoords=False, export_materials="NONE")
+for extra in ({"export_vertex_color": "ACTIVE", "export_active_vertex_color_when_no_material": True},
+              {"export_vertex_color": "ACTIVE"}, {"export_colors": True}):
+    try:
+        bpy.ops.export_scene.gltf(**export_kwargs, **extra)
+        print("EXPORT", extra)
+        break
+    except TypeError as err:
+        print("option refusée", extra, err)
 print("GLB", glb, os.path.getsize(glb) // 1024, "Ko")
 
 # ---------- aperçus ----------
@@ -289,7 +355,7 @@ cam_data.sensor_height = 24
 cam_data.lens = 12 / math.tan(math.radians(18))
 shot("massif-ensemble.png", (-0.6, -16.95, 5.33), (-0.6, 2.5, 3.6))
 c = climber.location
-shot("massif-alpiniste.png", (base.x - 2.2, base.y - 5.4, base.z + 1.6), (base.x, base.y, base.z + 1.1))
+shot("massif-alpiniste.png", (base.x + 1.6, base.y - 4.2, base.z + 2.4), (base.x, base.y + 0.4, base.z + 1.3))
 
 # image de fond de l'accueil (pendant le chargement, et sans WebGL)
 scene.render.image_settings.file_format = "WEBP"

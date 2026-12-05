@@ -47,7 +47,10 @@ export function Home() {
             for (const [id, p] of Object.entries(pos)) {
               const f = flags.current[id];
               if (!f) continue;
-              f.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
+              // le fanion reste entier à l'écran, même quand son sommet est près du bord
+              const half = f.offsetWidth / 2 + 8;
+              const x = Math.min(Math.max(p.x, half), el.clientWidth - half);
+              f.style.transform = `translate(${x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
               f.style.visibility = p.visible ? 'visible' : 'hidden';
             }
           },

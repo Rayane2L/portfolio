@@ -106,32 +106,50 @@ const terrainMaterial = () =>
     `,
   });
 
-// alpiniste : silhouette sombre, bord éclairé en contre-jour par la lune
+// alpiniste : couleurs de sa tenue (attribut « tint », venu de Blender), lune et contre-jour
 const climberMaterial = () =>
   new ShaderMaterial({
     uniforms: { uMoon: { value: MOON_DIR } },
     vertexShader: /* glsl */ `
+      attribute vec3 tint;
       varying vec3 vWorld;
+      varying vec3 vTint;
       void main() {
         vec4 w = modelMatrix * vec4(position, 1.0);
         vWorld = w.xyz;
+        vTint = pow(tint, vec3(1.0 / 2.2)); // couleurs linéaires de Blender vers l'écran
         gl_Position = projectionMatrix * viewMatrix * w;
       }
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uMoon;
       varying vec3 vWorld;
+      varying vec3 vTint;
       void main() {
         vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
         vec3 v = normalize(cameraPosition - vWorld);
         if (dot(n, v) < 0.0) n = -n;
-        float rim = pow(1.0 - max(dot(n, v), 0.0), 1.8);
+        float rim = pow(1.0 - max(dot(n, v), 0.0), 2.0);
         float moon = max(dot(n, uMoon), 0.0);
-        vec3 color = vec3(0.018, 0.022, 0.035) + moon * vec3(0.05, 0.06, 0.09) + rim * vec3(0.5, 0.62, 0.88);
+        vec3 color = vTint * (vec3(0.2, 0.23, 0.32) + moon * vec3(0.5, 0.55, 0.68)) + rim * vec3(0.14, 0.19, 0.3);
         gl_FragColor = vec4(color, 1.0);
       }
     `,
   });
+
+/** Couleurs par sommet de la tenue : COLOR_0 du glb, ramené à trois composantes. */
+function tintFrom(mesh: Mesh) {
+  const g = mesh.geometry;
+  const c = g.getAttribute('color');
+  const n = g.getAttribute('position').count;
+  const tint = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    tint[i * 3] = c ? c.getX(i) : 0.1;
+    tint[i * 3 + 1] = c ? c.getY(i) : 0.12;
+    tint[i * 3 + 2] = c ? c.getZ(i) : 0.18;
+  }
+  g.setAttribute('tint', new BufferAttribute(tint, 3));
+}
 
 function sky(): Mesh {
   const mat = new ShaderMaterial({
@@ -199,6 +217,7 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
       // le nom peut être porté par le nœud parent du maillage
       let isClimber = false;
       for (let p: Object3D | null = o; p; p = p.parent) if (p.name === 'alpiniste') isClimber = true;
+      if (isClimber) tintFrom(o as Mesh);
       (o as Mesh).material = isClimber ? climber : material;
     }
     const m = /^sommet-(.+)$/.exec(o.name);
@@ -220,8 +239,8 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
   function vantage(id: string) {
     const s = summits[id];
     if (id === 'contact') {
-      // à hauteur de la capuche, de trois quarts
-      return { eye: new Vector3(s.x - 1.7, s.y - 0.3, s.z + 4.0), target: new Vector3(s.x, s.y - 0.7, s.z) };
+      // derrière lui, par-dessus son épaule : on regarde les sommets avec lui
+      return { eye: new Vector3(s.x + 1.2, s.y + 0.2, s.z + 4.4), target: new Vector3(s.x - 0.4, s.y - 0.8, s.z - 1.5) };
     }
     // juste sous le sommet, comme au terme de l'ascension
     return { eye: new Vector3(s.x + 1.6, s.y + 0.3, s.z + 4.2), target: new Vector3(s.x, s.y - 0.3, s.z) };

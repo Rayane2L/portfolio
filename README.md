@@ -2,7 +2,7 @@
 
 Site de [Rayane LALI](https://rayane2l.github.io/portfolio/), étudiant en cybersécurité à Epitech Nice.
 
-L'accueil est un massif enneigé au clair de lune, modélisé dans Blender et affiché en 3D : chaque montagne mène à une page (Parcours, Projets, Compétences) et un alpiniste encapuchonné mène au contact. Choisir une montagne y fait monter la caméra avant d'ouvrir la page. Les pages intérieures restent sobres, sur fond noir.
+L'accueil est un massif enneigé au clair de lune, modélisé dans Blender et affiché en 3D : chaque montagne mène à une page (Parcours, Projets, Compétences) et un alpiniste en tenue, piolet en main, qui regarde les sommets, mène au contact. Choisir une montagne y fait monter la caméra avant d'ouvrir la page. Les pages intérieures restent sobres, sur fond noir.
 
 ## Stack
 
@@ -51,7 +51,7 @@ scripts/prerender.mjs   pré-rendu des pages
 src/data/content.ts     tout le texte du site
 src/pages.tsx           les pages intérieures
 src/components/Home.tsx l'accueil : massif, fanions, ascension vers les pages
-src/montagne/massif3d.ts rendu 3D : neige, lune, contre-jour de l'alpiniste, caméra
+src/montagne/massif3d.ts rendu 3D : neige, lune, couleurs de la tenue de l'alpiniste, caméra
 src/components/         mise en page et blocs réutilisables
 ```
 
