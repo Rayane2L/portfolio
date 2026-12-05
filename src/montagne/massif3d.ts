@@ -4,10 +4,13 @@
 // Repères : « sommet-<page> » pour chaque montagne, « alpiniste-tete » pour Contact.
 
 import {
+  AdditiveBlending,
   BackSide,
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   Color,
+  Group,
   Mesh,
   PerspectiveCamera,
   Points,
@@ -15,6 +18,8 @@ import {
   Scene,
   ShaderMaterial,
   SphereGeometry,
+  Sprite,
+  SpriteMaterial,
   Vector3,
   WebGLRenderer,
   type Object3D,
@@ -183,14 +188,29 @@ function stars(): Points {
   return new Points(g, new PointsMaterial({ color: '#cdd8ee', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.85, fog: false }));
 }
 
-function moonDisc(): Mesh {
-  const m = new Mesh(new SphereGeometry(2.0, 24, 12), new ShaderMaterial({
+function moon(): Group {
+  const g = new Group();
+  const disc = new Mesh(new SphereGeometry(2.3, 24, 12), new ShaderMaterial({
     vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader: 'void main(){gl_FragColor=vec4(0.86,0.9,0.97,1.0);}',
+    fragmentShader: 'void main(){gl_FragColor=vec4(0.97,0.98,1.0,1.0);}',
   }));
+  // halo : dégradé radial dessiné dans un canvas, additif
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(220,232,255,0.9)');
+  grad.addColorStop(0.18, 'rgba(200,218,255,0.35)');
+  grad.addColorStop(0.5, 'rgba(160,190,255,0.08)');
+  grad.addColorStop(1, 'rgba(160,190,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const halo = new Sprite(new SpriteMaterial({ map: new CanvasTexture(c), blending: AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+  halo.scale.setScalar(26);
+  g.add(halo, disc);
   // disque placé en haut à droite du ciel, derrière le massif (la lumière, elle, vient de face)
-  m.position.set(0.42, 0.2, -0.88).normalize().multiplyScalar(150);
-  return m;
+  g.position.set(0.42, 0.2, -0.88).normalize().multiplyScalar(150);
+  return g;
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -205,7 +225,7 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
   canvas.setAttribute('aria-hidden', 'true');
 
   const scene = new Scene();
-  scene.add(sky(), stars(), moonDisc());
+  scene.add(sky(), stars(), moon());
 
   const gltf = await new GLTFLoader().loadAsync(url);
   const summits: Record<string, Vector3> = {};
@@ -253,7 +273,9 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
     const half = (x1 - x0) / 2;
     const hfov = 2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
     const dist = Math.max(16, half / Math.tan(hfov / 2) + 3);
-    OVERVIEW.target.set(cx, camera.aspect < 1 ? 4.8 : 4.4, -2.5);
+    // portrait : on regarde plus haut pour descendre le massif sous le titre
+    const lift = camera.aspect < 1 ? 4.8 : 4.4;
+    OVERVIEW.target.set(cx, lift, -2.5);
     OVERVIEW.eye.set(cx, 3.0 + dist * 0.12, -2.5 + dist);
   }
 

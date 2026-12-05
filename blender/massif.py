@@ -1,5 +1,5 @@
 # Massif enneigé de l'accueil : un sommet par rubrique (Projets, Parcours, Compétences)
-# et un alpiniste en tenue, piolet en main, sur un rocher au premier plan face aux sommets (Contact).
+# et un alpiniste en tenue noire (doudoune, short baggy), piolet en main, sur un rocher au premier plan face aux sommets (Contact).
 # Usage : blender --background --factory-startup --python blender/massif.py -- <dossier glb> <dossier aperçus>
 #
 # Le terrain est un champ de hauteurs (sommets gaussiens + bruit de crêtes), simplifié par
@@ -128,17 +128,17 @@ base.z -= 0.04  # pieds légèrement enfoncés dans la neige
 parts = []
 
 # couleurs de la tenue (linéaires) : stockées dans l'attribut « couleur » du maillage
-JACKET = (0.1, 0.17, 0.34)    # doudoune bleu nuit
-JACKET_DK = (0.07, 0.12, 0.25)  # coutures matelassées
-PANTS = (0.035, 0.04, 0.05)   # pantalon d'alpinisme
-GAITER = (0.06, 0.065, 0.075)  # guêtres
-BOOT = (0.09, 0.07, 0.06)     # chaussures
-PACK = (0.14, 0.15, 0.17)     # sac
-ROPE = (0.5, 0.26, 0.08)      # corde lovée, seule touche chaude
-GLOVE = (0.03, 0.03, 0.035)
-METAL = (0.5, 0.53, 0.58)     # tête du piolet
-SHAFT = (0.05, 0.05, 0.06)
-
+JACKET = (0.012, 0.012, 0.014)   # doudoune noire
+JACKET_DK = (0.004, 0.004, 0.005)  # coutures matelassées
+SHORTS = (0.016, 0.016, 0.018)   # short baggy noir
+LEGS = (0.006, 0.006, 0.007)     # collant noir sous le short
+GAITER = (0.01, 0.01, 0.012)     # guêtres
+BOOT = (0.02, 0.018, 0.017)      # chaussures
+PACK = (0.03, 0.03, 0.034)       # sac
+ROPE = (0.5, 0.26, 0.08)         # corde lovée, seule touche chaude
+GLOVE = (0.008, 0.008, 0.009)
+METAL = (0.5, 0.53, 0.58)        # tête du piolet
+SHAFT = (0.02, 0.02, 0.024)
 
 def part(obj, color):
     me = obj.data
@@ -184,12 +184,15 @@ def ring(major, minor, loc, color, rot=(0, 0, 0)):
 L_ANKLE, L_KNEE, L_HIP = (-0.12, 0.0, 0.14), (-0.12, -0.02, 0.52), (-0.1, -0.02, 0.92)
 R_ANKLE, R_KNEE, R_HIP = (0.14, 0.22, 0.3), (0.15, 0.3, 0.64), (0.1, 0.02, 0.92)
 for ankle, knee, hip in ((L_ANKLE, L_KNEE, L_HIP), (R_ANKLE, R_KNEE, R_HIP)):
-    limb(ankle, knee, 0.075, 0.07, GAITER)
-    limb(knee, hip, 0.075, 0.095, PANTS)
-    ball(0.075, knee, PANTS)
+    a, k, h = Vector(ankle), Vector(knee), Vector(hip)
+    limb(ankle, a.lerp(k, 0.45), 0.075, 0.07, GAITER)             # guêtre
+    limb(a.lerp(k, 0.4), knee, 0.065, 0.06, LEGS)                 # mollet
+    ball(0.062, knee, LEGS)
+    # short baggy : large, évasé, il tombe juste sous le genou
+    limb(k.lerp(h, -0.12), h, 0.165, 0.13, SHORTS, 10)
 box((0.13, 0.3, 0.13), (-0.12, 0.05, 0.065), BOOT)                       # chaussure gauche
 box((0.13, 0.3, 0.13), (0.14, 0.27, 0.215), BOOT, (math.radians(-8), 0, 0))  # chaussure droite, sur une marche
-ball(0.17, (0, -0.02, 0.92), PANTS, (1.15, 0.85, 0.7))                  # bassin
+ball(0.19, (0, -0.02, 0.93), SHORTS, (1.2, 0.9, 0.7))                   # bassin, dans le short
 
 # doudoune matelassée : buste ovale et bandes plus sombres
 ball(0.25, (0, -0.02, 1.2), JACKET, (0.95, 0.72, 1.18), seg=12)

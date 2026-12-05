@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { CLIMBER, FOCUS, LINKS, MOUNTAINS, SEARCH, type Destination } from '../data/content';
+import { CLIMBER, LINKS, MOUNTAINS, type Destination } from '../data/content';
 import type { Massif } from '../montagne/massif3d';
 
 const RETURN_KEY = 'massif-depuis';
@@ -134,16 +134,11 @@ export function Home() {
       />
       <div ref={stage} aria-hidden="true" className={`absolute inset-0 transition-opacity duration-700 ${ready ? 'opacity-100' : 'opacity-0'}`} />
 
-      <header className={`pointer-events-none absolute inset-x-0 top-0 transition-opacity duration-500 ${leaving ? 'opacity-0' : 'opacity-100'} bg-gradient-to-b from-[#05070d]/80 to-transparent px-5 pb-16 pt-6 sm:px-10 sm:pt-10`}>
-        <h1 translate="no" className="text-[clamp(2rem,5vw,3.5rem)] leading-tight tracking-tight">
+      <header className={`pointer-events-none absolute inset-x-0 top-0 transition-opacity duration-500 ${leaving ? 'opacity-0' : 'opacity-100'} bg-gradient-to-b from-[#05070d]/80 to-transparent px-5 pb-10 pt-5 sm:px-10 sm:pt-8`}>
+        <h1 translate="no" className="text-[clamp(1.75rem,min(5vw,7vh),3.5rem)] leading-tight tracking-tight">
           Rayane LALI
         </h1>
         <p className="mt-1 text-[clamp(1rem,1.6vw,1.25rem)] text-soft">Étudiant en cybersécurité à Epitech Nice</p>
-        <p className="mt-2 hidden font-mono text-[0.8125rem] text-dim sm:block">{FOCUS}</p>
-        <p className="mt-3 max-w-[34rem] text-sm text-soft">
-          <span className="mr-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-accent">Recherche</span>
-          {SEARCH}
-        </p>
       </header>
 
       <nav
