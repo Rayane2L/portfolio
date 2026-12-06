@@ -2,14 +2,14 @@
 
 Site de [Rayane LALI](https://rayane2l.github.io/portfolio/), étudiant en cybersécurité à Epitech Nice.
 
-L'accueil est un massif enneigé au clair de lune, modélisé dans Blender et affiché en 3D : chaque montagne mène à une page (Parcours, Projets, Compétences) et un alpiniste en tenue noire et short baggy, piolet en main, qui regarde les sommets, mène au contact. Choisir une montagne y fait monter la caméra dans les nuages avant d'ouvrir la page, qui apparaît quand ils se dissipent ; de la brume dérive en permanence autour des sommets, au pied des montagnes et autour de l'alpiniste ; la neige descend jusqu'au pied du massif. Les pages intérieures restent sobres, sur fond noir.
+L'accueil est un massif enneigé au clair de lune, modélisé dans Blender et affiché en 3D : chaque montagne mène à une page (Parcours, Projets, Compétences) et un alpiniste en tenue noire et short baggy, piolet en main, qui regarde les sommets, mène au contact. Choisir une montagne y fait monter la caméra dans les nuages avant d'ouvrir la page, qui apparaît quand ils se dissipent ; de la brume dérive en permanence autour des sommets, au pied des montagnes et autour de l'alpiniste ; la neige descend jusqu'au pied du massif. Le relief est taillé en facettes mais construit comme un vrai massif : sommets pyramidaux à arêtes reliés par des cols, éperons, érosion simulée (couloirs, éboulis), neige qui tient sur les replats et dans les couloirs, roche à nu sur les faces raides, chaîne lointaine dans la brume. Les pages intérieures restent sobres, sur fond noir.
 
 ## Stack
 
 - React 19 + TypeScript, Tailwind CSS 4, construit avec Vite
 - Pages pré-rendues à la construction : le contenu se lit sans JavaScript et reste indexable
 - three.js pour le massif, chargé seulement sur l'accueil ; sans WebGL, l'image rendue par Blender reste en fond et les rubriques s'affichent en liste
-- Blender 5.3 (script Python) pour le relief et l'alpiniste, 200 Ko
+- Blender 5.3 (script Python, numpy) pour le relief, son érosion et l'alpiniste, 330 Ko
 
 ## Pages
 

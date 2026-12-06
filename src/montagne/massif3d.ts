@@ -1,6 +1,8 @@
 // Massif enneigé au clair de lune (modèle : blender/massif.py).
-// Le glb contient le relief, l'alpiniste et un nœud vide par sommet ; la neige, la roche,
-// la lumière de lune, le contre-jour de l'alpiniste et la brume sont calculés ici.
+// Le glb contient le relief érodé, la chaîne lointaine, l'alpiniste et un nœud vide par sommet.
+// Blender précalcule par sommet la neige, l'occlusion ambiante et l'écoulement (attribut couleur) ;
+// la lumière de lune, le grain et le scintillement de la neige, les strates de la roche,
+// le contre-jour de l'alpiniste et la brume sont calculés ici.
 // Repères : « sommet-<page> » pour chaque montagne, « alpiniste-tete » pour Contact.
 
 import {
@@ -60,13 +62,17 @@ const terrainMaterial = () =>
     uniforms: {
       uMoon: { value: MOON_DIR },
       uFog: { value: FOG },
+      uTime: { value: 0 },
     },
     vertexShader: /* glsl */ `
+      attribute vec4 bake;
       varying vec3 vWorld;
+      varying vec3 vBake;
       varying float vDepth;
       void main() {
         vec4 w = modelMatrix * vec4(position, 1.0);
         vWorld = w.xyz;
+        vBake = bake.rgb;
         vec4 mv = viewMatrix * w;
         vDepth = -mv.z;
         gl_Position = projectionMatrix * mv;
@@ -75,7 +81,9 @@ const terrainMaterial = () =>
     fragmentShader: /* glsl */ `
       uniform vec3 uMoon;
       uniform vec3 uFog;
+      uniform float uTime;
       varying vec3 vWorld;
+      varying vec3 vBake;
       varying float vDepth;
 
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -84,28 +92,58 @@ const terrainMaterial = () =>
         vec2 u = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
       }
+      float fbm(vec2 p) { return 0.55 * vnoise(p) + 0.3 * vnoise(p * 2.1 + 3.7) + 0.15 * vnoise(p * 4.3 - 1.3); }
 
       void main() {
         // normale de facette : rendu taillé, sans normales dans le fichier
         vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
         if (n.y < 0.0) n = -n;
+        vec3 v = normalize(cameraPosition - vWorld);
 
-        float line = 0.95 + 0.8 * (vnoise(vWorld.xz * 0.35) - 0.5);
-        float snow = smoothstep(0.42, 0.62, n.y) * smoothstep(line - 0.35, line + 0.35, vWorld.y);
-        snow = max(snow, smoothstep(5.2, 6.0, vWorld.y) * smoothstep(0.25, 0.45, n.y));
+        // précalculs de Blender : neige (pente lissée, couloirs, altitude), occlusion, écoulement
+        float ao = vBake.g;
+        float flow = vBake.b;
+        float grain = fbm(vWorld.xz * 1.4 + vWorld.y * 0.3);
 
-        vec3 rock = vec3(0.07, 0.085, 0.12);
-        vec3 ice = vec3(0.76, 0.83, 0.96);
+        // la pente de la facette décide (limite nette, rendu taillé) ; les précalculs déplacent
+        // le seuil : la neige remplit les couloirs, les arêtes ventées restent rocheuses
+        float s = n.y + 0.34 * (vBake.r - 0.5) + (grain - 0.5) * 0.12;
+        float snow = smoothstep(0.5, 0.55, s);
+        // plaques de neige collées aux faces raides près des sommets
+        float plaque = smoothstep(0.24, 0.3, n.y) * smoothstep(3.2, 6.2, vWorld.y) * smoothstep(0.62, 0.66, vnoise(vWorld.xz * 2.3 + vWorld.y * 1.7));
+        snow = max(snow, plaque * 0.75);
+
+        // roche : strates horizontales, traînées sombres dans les ravines
+        float strata = vnoise(vec2(vWorld.y * 5.5 + 2.0 * vnoise(vWorld.xz * 0.7), 0.5));
+        vec3 rock = mix(vec3(0.07, 0.08, 0.11), vec3(0.14, 0.15, 0.19), strata) * (0.8 + 0.4 * grain);
+        rock *= 1.0 - 0.35 * smoothstep(0.35, 0.7, flow);
+        vec3 ice = mix(vec3(0.68, 0.76, 0.92), vec3(0.8, 0.86, 0.98), grain);
         vec3 base = mix(rock, ice, snow);
 
-        float moon = max(dot(n, uMoon), 0.0);
-        vec3 light = vec3(0.2, 0.24, 0.34) + moon * vec3(1.05, 1.1, 1.2);
-        vec3 color = base * light;
+        // lune : diffuse, enveloppée sur la neige (lumière qui diffuse dans le manteau)
+        float ndl = dot(n, uMoon);
+        float diff = mix(max(ndl, 0.0), max((ndl + 0.3) / 1.3, 0.0), snow * 0.6);
+        // ciel : lumière d'en haut, bouchée dans les creux
+        vec3 sky = vec3(0.16, 0.2, 0.3) * (0.4 + 0.6 * ao) * (0.7 + 0.3 * n.y);
+        vec3 color = base * (sky + diff * vec3(1.05, 1.1, 1.22) * (0.55 + 0.45 * ao));
 
-        // brume de vallée : plus dense en bas et au loin
-        float fog = 1.0 - exp(-vDepth * 0.022);
-        fog = max(fog, (1.0 - smoothstep(0.0, 1.4, vWorld.y)) * 0.5);
-        color = mix(color, uFog, clamp(fog, 0.0, 0.85));
+        // scintillement des cristaux au premier plan, qui change avec le regard
+        vec3 hv = normalize(uMoon + v);
+        float sheen = pow(max(dot(n, hv), 0.0), 20.0);
+        vec2 cell = floor(vWorld.xz * 48.0 + vWorld.y * 9.0);
+        float glint = step(0.996, hash(cell + floor(v.xz * 40.0)));
+        float near = 1.0 - smoothstep(8.0, 20.0, vDepth);
+        color += snow * (sheen * 0.1 + glint * max(ndl, 0.0) * 0.3 * near) * vec3(0.86, 0.91, 1.0);
+
+        // contre-jour : les arêtes vues de biais attrapent la lueur du ciel
+        float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0) * smoothstep(0.15, 0.6, n.y);
+        color += rim * vec3(0.05, 0.07, 0.12) * (0.5 + snow);
+
+        // atmosphère : perspective aérienne au loin, nappes de brume qui dérivent dans les creux
+        float aerial = 1.0 - exp(-vDepth * 0.024);
+        float drift = vnoise(vWorld.xz * 0.3 + vec2(uTime * 0.03, uTime * 0.012));
+        float mist = (1.0 - smoothstep(0.0, 1.7, vWorld.y + (drift - 0.5) * 1.1)) * 0.6;
+        color = mix(color, uFog, clamp(max(aerial, mist), 0.0, 0.9));
         gl_FragColor = vec4(color, 1.0);
       }
     `,
@@ -154,6 +192,20 @@ function tintFrom(mesh: Mesh) {
     tint[i * 3 + 2] = c ? c.getZ(i) : 0.18;
   }
   g.setAttribute('tint', new BufferAttribute(tint, 3));
+}
+
+/** Précalculs du relief : COLOR_0 du glb (neige, occlusion, écoulement), valeurs neutres s'il manque. */
+function bakeFrom(mesh: Mesh) {
+  const g = mesh.geometry;
+  const c = g.getAttribute('color');
+  if (c) {
+    g.setAttribute('bake', c);
+    return;
+  }
+  const n = g.getAttribute('position').count;
+  const bake = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) bake.set([0.85, 0.85, 0, 1], i * 4);
+  g.setAttribute('bake', new BufferAttribute(bake, 4));
 }
 
 function sky(): Mesh {
@@ -310,6 +362,7 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
       let isClimber = false;
       for (let p: Object3D | null = o; p; p = p.parent) if (p.name === 'alpiniste') isClimber = true;
       if (isClimber) tintFrom(o as Mesh);
+      else bakeFrom(o as Mesh);
       (o as Mesh).material = isClimber ? climber : material;
     }
     const m = /^sommet-(.+)$/.exec(o.name);
@@ -397,6 +450,7 @@ export async function createMassif(container: HTMLElement, { url, onFrame }: Mas
     }
     // très léger balancement, comme une respiration de la caméra
     if (!reduceMotion) {
+      material.uniforms.uTime.value = now / 1000; // la brume des creux dérive lentement
       for (const c of sea.clouds) {
         const p = c.sprite.position;
         if (c.orbit) p.x = c.orbit.cx + Math.sin((now / 1000) * c.orbit.rate + c.phase) * c.orbit.amp;
