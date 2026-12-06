@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -70,10 +72,32 @@ function openGraph(): Plugin {
   };
 }
 
+// Le modèle 3D et l'image de fond gardent le même nom d'une version à l'autre, et GitHub Pages les
+// laisse en cache 10 minutes : une empreinte de leur contenu, ajoutée à l'URL, fait reprendre les
+// nouveaux dès le déploiement. Préchargement (index.html) et chargement (Home.tsx) partagent l'URL.
+const fingerprint = (path: string) =>
+  createHash('sha256').update(readFileSync(resolve(import.meta.dirname, 'public', path))).digest('hex').slice(0, 10);
+const MASSIF = {
+  glb: `./models/massif.glb?v=${fingerprint('models/massif.glb')}`,
+  webp: `./assets/massif.webp?v=${fingerprint('assets/massif.webp')}`,
+};
+
+function versionedMassif(): Plugin {
+  return {
+    name: 'massif-versionne',
+    transformIndexHtml: (html) =>
+      html.replace('href="./models/massif.glb"', `href="${MASSIF.glb}"`).replace('href="./assets/massif.webp"', `href="${MASSIF.webp}"`),
+  };
+}
+
 export default defineConfig({
   // chemins relatifs : le site est servi sous /portfolio/ sur GitHub Pages
   base: './',
-  plugins: [react(), tailwindcss(), cspInProduction(), openGraph()],
+  plugins: [react(), tailwindcss(), cspInProduction(), openGraph(), versionedMassif()],
+  define: {
+    __MASSIF_GLB__: JSON.stringify(MASSIF.glb),
+    __MASSIF_WEBP__: JSON.stringify(MASSIF.webp),
+  },
   build: {
     assetsDir: 'bundle',
     rollupOptions: {

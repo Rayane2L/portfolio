@@ -43,7 +43,7 @@ export function Home() {
       try {
         const { createMassif } = await import('../montagne/massif3d');
         const m = await createMassif(el, {
-          url: './models/massif.glb',
+          url: __MASSIF_GLB__,
           onFrame(pos) {
             for (const [id, p] of Object.entries(pos)) {
               const f = flags.current[id];
@@ -134,7 +134,7 @@ export function Home() {
     <div className="relative h-[100svh] min-h-[34rem] w-full overflow-hidden bg-[#0b1220]">
       <div id="nuages" aria-hidden="true" className={`voile ${veil ? 'voile-on' : ''}`} />
       <img
-        src="./assets/massif.webp"
+        src={__MASSIF_WEBP__}
         alt=""
         width={1920}
         height={1080}

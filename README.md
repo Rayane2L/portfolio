@@ -39,7 +39,7 @@ npm run build
 npm run preview
 ```
 
-`npm run model` reconstruit le massif : Blender génère `public/models/massif.glb`, l'image de fond `public/assets/massif.webp` et des aperçus dans `blender/previews/`. Le chemin de Blender se change avec la variable `BLENDER`.
+`npm run model` reconstruit le massif : Blender génère `public/models/massif.glb`, l'image de fond `public/assets/massif.webp` et des aperçus dans `blender/previews/`. Le chemin de Blender se change avec la variable `BLENDER`. Le modèle et l'image de fond sont appelés avec une empreinte de leur contenu (`massif.glb?v=…`, calculée par `vite.config.ts`) : les visiteurs reçoivent la nouvelle version dès le déploiement, sans attendre la fin du cache.
 
 ## Structure
 
