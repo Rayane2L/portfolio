@@ -14,7 +14,8 @@
 # facettes) pour rester légers sur le web. La lumière, la brume et le grain de la neige sont
 # calculés par le shader du site (et par le matériau ci-dessous pour les aperçus Blender).
 # Chaque sommet est exporté comme un nœud vide « sommet-<id> » placé sur son point culminant,
-# l'alpiniste comme un maillage « alpiniste » avec un nœud vide « alpiniste-tete ».
+# l'alpiniste comme un maillage « alpiniste » avec un nœud vide « alpiniste-tete », le feu de camp
+# posé sur un replat à côté de lui comme un maillage « feu » avec un nœud vide « feu-flamme ».
 
 import heapq
 import json
@@ -75,6 +76,9 @@ SPURS = [
 ]
 # rocher du premier plan où se tient l'alpiniste : (x, y, hauteur, rayon)
 OUTCROP = (3.6, -5.0, 1.6, 1.2)
+# feu de camp sur un replat de l'épaule du rocher, à la gauche de l'alpiniste (vu de la caméra),
+# un peu en retrait vers les sommets : il reste au-dessus du pied de page de l'accueil
+FIRE = (2.5, -4.3)
 # taille de l'alpiniste : assez grand pour se détacher dans la vue d'ensemble
 CLIMBER_SCALE = 1.2
 
@@ -378,6 +382,13 @@ for _, cx, cy, h, r, _, _ in PEAKS:
     top = float(H[near].max())
     H = H + (h - top) * np.exp(-((d / (r * 0.75)) ** 2))
 H = np.maximum(H, 0.0)
+# replat du bivouac : la pente est aplanie à sa hauteur moyenne sous le feu (autant de déblai que
+# de remblai), avec un raccord doux : pas de paroi taillée, la neige y tient
+D_FIRE = np.hypot(GX - FIRE[0], GY - FIRE[1])
+ledge = float(H[D_FIRE < 0.6].mean())
+terrace = 1.0 - smoothstep(0.55, 1.5, D_FIRE)
+log("REPLAT", round(ledge, 2), "pente avant", round(float(H[D_FIRE < 1.5].max() - H[D_FIRE < 1.5].min()), 2))
+H = H * (1.0 - terrace) + ledge * terrace
 
 # ---------- 3. précalculs ----------
 rec, _ = receivers(H, CELL)
@@ -385,11 +396,13 @@ A, _ = drainage(H, rec, CELL)
 A = A.reshape(H.shape)
 AO = horizon_ao(H, CELL)
 SNOW, FLOW, LAP = snow_cover(H, A, CELL, GX, GY)
+SNOW = np.maximum(SNOW, 1.0 - smoothstep(1.0, 1.8, D_FIRE))  # bivouac : neige tassée tout autour du feu
 log("PRECALCULS", "neige", round(float(SNOW.mean()), 2), "occlusion", round(float(AO.mean()), 2))
 data = np.stack([SNOW, AO, FLOW], axis=-1)
 # poids de détail : arêtes et couloirs marqués, premier plan (rocher de l'alpiniste) et sommets
 weight = 0.2 + np.clip(np.abs(LAP) * 0.22, 0.0, 1.0) * 0.6
 weight = np.maximum(weight, 0.8 * smoothstep(-1.0, -5.5, GY))
+weight = np.maximum(weight, 0.95 * (1.0 - smoothstep(0.7, 1.6, D_FIRE)))  # bord net du replat
 for _, cx, cy, _, r, _, _ in PEAKS:
     weight = np.maximum(weight, 0.6 * (1.0 - smoothstep(0.0, r * 0.5, np.hypot(GX - cx, GY - cy))))
 
@@ -570,6 +583,55 @@ head.location = base + Vector((0, 0, 1.85 * CLIMBER_SCALE))
 scene.collection.objects.link(head)
 log("ALPINISTE", tuple(round(c, 2) for c in base), len(climber.data.polygons), "faces")
 
+# ---------- feu de camp ----------
+# Lit de cendres et de braises, cercle de pierres, bûches en tipi et réserve de bois couchée.
+# Les flammes, les braises qui s'envolent et la lumière sont animées par le site (feu.ts),
+# à partir du nœud vide « feu-flamme ».
+ASH = (0.03, 0.027, 0.025)
+EMBER = (0.62, 0.16, 0.025)      # braises : seule partie qui rougeoie d'elle-même sur le site
+LOG = (0.06, 0.035, 0.018)       # écorce
+CHAR = (0.018, 0.014, 0.012)     # bois calciné
+hit, ground, *_ = terrain.ray_cast(Vector((FIRE[0], FIRE[1], 50.0)), Vector((0.0, 0.0, -1.0)))
+if not hit:
+    ground = Vector((FIRE[0], FIRE[1], base.z - 0.5))
+parts = []
+rng = random.Random(3)
+bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.34, depth=0.06, location=(0, 0, 0))
+part(bpy.context.object, ASH)
+bpy.ops.mesh.primitive_cylinder_add(vertices=9, radius=0.2, depth=0.05, location=(0, 0, 0.02))
+part(bpy.context.object, EMBER)
+for k in range(10):
+    a = 2 * math.pi * k / 10 + rng.uniform(-0.15, 0.15)
+    r = 0.43 + rng.uniform(-0.03, 0.04)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=rng.uniform(0.085, 0.13), location=(r * math.cos(a), r * math.sin(a), 0.03))
+    stone = bpy.context.object
+    stone.scale = (1.25, 1.0, 0.7)
+    stone.rotation_euler = (0, 0, a)
+    g = rng.uniform(0.05, 0.09)
+    part(stone, (g, g, g * 1.06))
+for k in range(5):  # tipi : les bûches se rejoignent au-dessus du foyer
+    a = 2 * math.pi * k / 5 + 0.3
+    limb((0.27 * math.cos(a), 0.27 * math.sin(a), 0.0), (0.03 * math.cos(a + 1), 0.03 * math.sin(a + 1), 0.46), 0.045, 0.03, CHAR if k % 2 else LOG, 6)
+for dx, dy, z in ((-0.62, 0.55, 0.05), (-0.5, 0.68, 0.05), (-0.56, 0.61, 0.14)):  # réserve de bois
+    limb((dx - 0.3, dy - 0.12, z), (dx + 0.3, dy + 0.12, z), 0.05, 0.05, LOG, 7)
+bpy.ops.object.select_all(action="DESELECT")
+for o in parts:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = parts[0]
+bpy.ops.object.join()
+campfire = bpy.context.object
+campfire.name = "feu"
+campfire.data.name = "feu"
+campfire.location = ground
+campfire.rotation_euler = (0, 0, math.radians(25))
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+for p in campfire.data.polygons:
+    p.use_smooth = False
+flame_anchor = bpy.data.objects.new("feu-flamme", None)
+flame_anchor.location = ground + Vector((0, 0, 0.04))
+scene.collection.objects.link(flame_anchor)
+log("FEU", tuple(round(c, 2) for c in ground), len(campfire.data.polygons), "faces")
+
 
 # ---------- matériaux des aperçus : mêmes règles que le shader du site ----------
 def sock(node, name, kind=None, out=False):
@@ -680,10 +742,11 @@ pb = outfit.node_tree.nodes["Principled BSDF"]
 pb.inputs["Roughness"].default_value = 0.75
 outfit.node_tree.links.new(cn.outputs["Color"], pb.inputs["Base Color"])
 climber.data.materials.append(outfit)
+campfire.data.materials.append(outfit)
 
 # ---------- export : positions, indices et attributs couleur (données du relief, tenue) ----------
 bpy.ops.object.select_all(action="DESELECT")
-for o in (terrain, far, climber, head, *(bpy.data.objects[f"sommet-{pid}"] for pid in summits)):
+for o in (terrain, far, climber, head, campfire, flame_anchor, *(bpy.data.objects[f"sommet-{pid}"] for pid in summits)):
     o.select_set(True)
 glb = os.path.join(OUT_DIR, "massif.glb")
 bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", use_selection=True, export_yup=True,
@@ -776,7 +839,7 @@ sock(sky_mix, "B", "RGBA").default_value = SKY_TOP
 wl(grad.outputs["Result"], sock(sky_mix, "Factor", "VALUE"))
 # étoiles : cellules de Voronoï très fines, seulement au-dessus de l'horizon
 vor = wn.new("ShaderNodeTexVoronoi")
-vor.inputs["Scale"].default_value = 260.0
+vor.inputs["Scale"].default_value = 400.0
 wl(coord.outputs["Generated"], vor.inputs["Vector"])
 star = wn.new("ShaderNodeMapRange")
 star.inputs["From Min"].default_value = 0.0
@@ -786,7 +849,7 @@ star.inputs["To Max"].default_value = 0.0
 wl(vor.outputs["Distance"], star.inputs["Value"])
 pick = wn.new("ShaderNodeMath")
 pick.operation = "GREATER_THAN"
-pick.inputs[1].default_value = 0.72
+pick.inputs[1].default_value = 0.6
 wl(sock(vor, "Color", out=True), pick.inputs[0])
 star_mask = wn.new("ShaderNodeMath")
 star_mask.operation = "MULTIPLY"
@@ -798,7 +861,7 @@ wl(star_mask.outputs[0], above.inputs[0])
 wl(grad.outputs["Result"], above.inputs[1])
 star_gain = wn.new("ShaderNodeMath")
 star_gain.operation = "MULTIPLY"
-star_gain.inputs[1].default_value = 2.5
+star_gain.inputs[1].default_value = 3.2
 wl(above.outputs[0], star_gain.inputs[0])
 # halo de la lune : lueur autour de sa direction
 moon_dot = wn.new("ShaderNodeVectorMath")
@@ -853,6 +916,33 @@ fill.angle = math.radians(60)
 fill_obj = bpy.data.objects.new("ciel", fill)
 scene.collection.objects.link(fill_obj)
 
+# feu de camp pour les rendus Blender seulement (le site anime ses propres flammes) :
+# flammes émissives et lumière orangée qui chauffe la neige et l'alpiniste
+def flame_material(name, color, strength):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    m.node_tree.nodes.clear()
+    em = m.node_tree.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = color
+    em.inputs["Strength"].default_value = strength
+    o = m.node_tree.nodes.new("ShaderNodeOutputMaterial")
+    m.node_tree.links.new(em.outputs[0], o.inputs["Surface"])
+    return m
+
+
+for name, radius, depth, color, strength in (("flamme", 0.17, 0.62, (1.0, 0.4, 0.08, 1), 9.0), ("flamme-coeur", 0.09, 0.4, (1.0, 0.82, 0.45, 1), 14.0)):
+    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=radius, radius2=0.0, depth=depth, location=ground + Vector((0, 0, 0.06 + depth / 2)))
+    cone = bpy.context.object
+    cone.name = name
+    cone.data.materials.append(flame_material(name, color, strength))
+fire_lamp = bpy.data.lights.new("feu", "POINT")
+fire_lamp.energy = 260
+fire_lamp.color = (1.0, 0.5, 0.18)
+fire_lamp.shadow_soft_size = 0.2
+fire_lamp_obj = bpy.data.objects.new("lumiere-feu", fire_lamp)
+fire_lamp_obj.location = ground + Vector((0, 0, 0.5))
+scene.collection.objects.link(fire_lamp_obj)
+
 cam_data = bpy.data.cameras.new("camera")
 cam_data.lens = 32
 cam_data.clip_end = 400
@@ -883,6 +973,7 @@ cam_data.sensor_height = 24
 cam_data.lens = 12 / math.tan(math.radians(18))
 shot("massif-ensemble.png", (-0.6, -16.95, 5.33), (-0.6, 2.5, 3.6))
 shot("massif-alpiniste.png", (base.x + 1.6, base.y - 4.2, base.z + 2.4), (base.x, base.y + 0.4, base.z + 1.3))
+shot("massif-feu.png", (ground.x - 1.4, ground.y - 3.4, ground.z + 1.5), (ground.x + 0.5, ground.y + 0.3, ground.z + 0.7))
 shot("massif-projets.png", (summits["projets"].x + 1.6, summits["projets"].y - 4.2, summits["projets"].z + 0.3),
      (summits["projets"].x, summits["projets"].y, summits["projets"].z - 0.3))
 

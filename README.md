@@ -2,7 +2,7 @@
 
 Site de [Rayane LALI](https://rayane2l.github.io/portfolio/), étudiant en cybersécurité à Epitech Nice.
 
-L'accueil est un massif enneigé au clair de lune, modélisé dans Blender et affiché en 3D : chaque montagne mène à une page (Parcours, Projets, Compétences) et un alpiniste en tenue noire et short baggy, piolet en main, qui regarde les sommets, mène au contact. Choisir une montagne y fait monter la caméra dans les nuages avant d'ouvrir la page, qui apparaît quand ils se dissipent ; de la brume dérive en permanence autour des sommets, au pied des montagnes et autour de l'alpiniste ; la neige descend jusqu'au pied du massif. Le relief est taillé en facettes mais construit comme un vrai massif : sommets pyramidaux à arêtes reliés par des cols, éperons, érosion simulée (couloirs, éboulis), neige qui tient sur les replats et dans les couloirs, roche à nu sur les faces raides, chaîne lointaine dans la brume. Les pages intérieures restent sobres, sur fond noir.
+L'accueil est un massif enneigé au clair de lune, modélisé dans Blender et affiché en 3D : chaque montagne mène à une page (Parcours, Projets, Compétences) et un alpiniste en tenue noire et short baggy, piolet en main, qui regarde les sommets, mène au contact. Choisir une montagne y fait monter la caméra dans les nuages avant d'ouvrir la page, qui apparaît quand ils se dissipent ; de la brume dérive en permanence autour des sommets, au pied des montagnes et autour de l'alpiniste ; la neige descend jusqu'au pied du massif. Le relief est taillé en facettes mais construit comme un vrai massif : sommets pyramidaux à arêtes reliés par des cols, éperons, érosion simulée (couloirs, éboulis), neige qui tient sur les replats et dans les couloirs, roche à nu sur les faces raides, chaîne lointaine dans la brume. La brume monte en nappes qui dérivent dans les creux et se fondent contre la pente ; le ciel est piqué d'étoiles qui scintillent le long de la voie lactée, traversé de temps en temps par une étoile filante ; un feu de camp crépite à côté de l'alpiniste, ses braises s'envolent et sa lueur réchauffe la neige, l'alpiniste et la brume. Sans animation (préférence « réduire les animations »), tout reste figé. Les pages intérieures restent sobres, sur fond noir.
 
 ## Stack
 
@@ -51,7 +51,10 @@ scripts/prerender.mjs   pré-rendu des pages
 src/data/content.ts     tout le texte du site
 src/pages.tsx           les pages intérieures
 src/components/Home.tsx l'accueil : massif, fanions, ascension vers les pages
-src/montagne/massif3d.ts rendu 3D : neige, lune, couleurs de la tenue de l'alpiniste, caméra
+src/montagne/massif3d.ts rendu 3D : neige, lune, lumière du feu, couleurs de la tenue de l'alpiniste, caméra
+src/montagne/ciel.ts    étoiles scintillantes, voie lactée, étoiles filantes
+src/montagne/brume.ts   nappes de brume et bancs de nuages, fondus contre le relief
+src/montagne/feu.ts     flammes, braises, halo et fumée du feu de camp
 src/components/         mise en page et blocs réutilisables
 ```
 
